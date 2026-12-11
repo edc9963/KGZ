@@ -50,6 +50,25 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
     super.dispose();
   }
 
+  /// Once the editor a link opened (?create=… / ?edit=…) is closed — saved
+  /// or cancelled — drop that parameter so a refresh or a shared link
+  /// doesn't pop the editor open again.
+  void _clearEditorQuery() {
+    if (!mounted || widget.returnOnEditorClose) return;
+    final router = GoRouter.maybeOf(context);
+    if (router == null) return;
+    final uri = router.routeInformationProvider.value.uri;
+    if (uri.path != '/expenses') return;
+    final query = Map<String, String>.from(uri.queryParameters)
+      ..remove('create')
+      ..remove('edit');
+    if (query.length == uri.queryParameters.length) return;
+    router.go(
+      Uri(path: uri.path, queryParameters: query.isEmpty ? null : query)
+          .toString(),
+    );
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -70,6 +89,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                     .firstOrNull;
           await _showIncomeDialog(context, existing);
           if (widget.returnOnEditorClose && mounted) Navigator.pop(context);
+          _clearEditorQuery();
           return;
         }
         final existing = widget.editExpenseId == null
@@ -79,6 +99,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                   .firstOrNull;
         await _showExpenseDialog(context, existing);
         if (widget.returnOnEditorClose && mounted) Navigator.pop(context);
+        _clearEditorQuery();
       });
     }
   }
@@ -303,7 +324,21 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
             ],
           ),
           const SizedBox(height: AppGap.md),
-          if (filtered.isEmpty)
+          if (filtered.isEmpty && query.isNotEmpty)
+            EmptyState(
+              icon: Icons.search_off_rounded,
+              title: '找不到符合搜尋的交易',
+              message:
+                  '「${_search.text.trim()}」在${_dateFilterLabel(_dateFilter)}'
+                  '${_activeFilterCount > 0 ? '與目前篩選條件下' : ''}沒有符合的交易。',
+              action: FButton(
+                variant: FButtonVariant.outline,
+                mainAxisSize: MainAxisSize.min,
+                onPress: () => setState(_search.clear),
+                child: const Text('清除搜尋'),
+              ),
+            )
+          else if (filtered.isEmpty)
             EmptyState(
               icon: Icons.receipt_long_outlined,
               title: '沒有符合條件的收支',

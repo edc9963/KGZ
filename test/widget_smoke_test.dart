@@ -685,6 +685,42 @@ void main() {
     });
   }
 
+  testWidgets('cancelling ?create=expense returns the URL to /expenses', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final store = await _makeStore(
+      auth: _WidgetAuth()..signedIn = true,
+      finance: _WidgetFinance(),
+    );
+    final themeModeController = await _makeThemeModeController();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appStoreProvider.overrideWith((ref) => store),
+          themeModeControllerProvider.overrideWith(
+            (ref) => themeModeController,
+          ),
+        ],
+        child: QuickLedgerApp(
+          store: store,
+          themeModeController: themeModeController,
+          launchLocation: '/expenses?create=expense',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('新增消費'), findsWidgets);
+    await tester.tap(find.widgetWithText(FButton, '取消'));
+    await tester.pumpAndSettle();
+    final router = GoRouter.of(tester.element(find.byType(Navigator).first));
+    expect(router.state.uri.toString(), '/expenses');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a signed-out deep link goes to login and keeps the target', (
     tester,
   ) async {
@@ -2241,6 +2277,57 @@ void main() {
     expect(find.text('本月支出'), findsNothing);
     expect(find.text(r'NT$456'), findsWidgets);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a search with no results says so and shows the keyword', (
+    tester,
+  ) async {
+    final store = await _makeStore(
+      auth: _WidgetAuth()..signedIn = true,
+      finance: _WidgetFinance(
+        data: AppData(
+          expenses: [
+            Expense(
+              id: 'lunch',
+              userId: 'user',
+              date: DateTime.now(),
+              amountMinor: 12000,
+              paymentMethod: PaymentMethod.cash,
+              item: '午餐',
+              category: '餐飲',
+              merchant: '',
+              note: '',
+              isNecessary: true,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appStoreProvider.overrideWith((ref) => store)],
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          builder: kgzForuiBuilder,
+          home: const Scaffold(
+            body: SingleChildScrollView(child: ExpensesPage()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('午餐'), findsWidgets);
+    await tester.enterText(find.byType(TextField).first, '不存在的關鍵字');
+    await tester.pumpAndSettle();
+    expect(find.text('找不到符合搜尋的交易'), findsOneWidget);
+    expect(find.textContaining('「不存在的關鍵字」'), findsOneWidget);
+    expect(find.text('沒有符合條件的收支'), findsNothing);
+
+    await tester.ensureVisible(find.widgetWithText(FButton, '清除搜尋'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FButton, '清除搜尋'));
+    await tester.pumpAndSettle();
+    expect(find.text('午餐'), findsWidgets);
   });
 
   testWidgets('income editor saves into the selected account', (tester) async {
