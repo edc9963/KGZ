@@ -367,16 +367,13 @@ class _QuickEntryEditorState extends ConsumerState<_QuickEntryEditor> {
       onChanged: (value) => setState(() {
         _payment = value!;
         _error = null;
-        if (_payment == PaymentMethod.creditCard) {
-          _cardId = store.data.cards
-              .where((card) => card.isActive && card.isCredit)
-              .firstOrNull
-              ?.id;
-        } else if (_payment == PaymentMethod.debitCard) {
-          _cardId = store.data.cards
-              .where((card) => card.isActive && card.isDebit)
-              .firstOrNull
-              ?.id;
+        // Keep the source in step with the method so a 信用卡 → 現金 switch
+        // can't leave the card (or a mismatched account) selected.
+        _cardId = store.defaultCardFor(_payment, current: _cardId) ?? _cardId;
+        if (_kind == QuickEntryKind.expense) {
+          _accountId =
+              store.defaultAccountFor(_payment, current: _accountId) ??
+              _accountId;
         }
       }),
     );
@@ -422,6 +419,9 @@ class _QuickEntryEditorState extends ConsumerState<_QuickEntryEditor> {
   }
 
   Widget _accountField(AppStore store) => KgzSelect<String>(
+    // Keyed by method: the select only reads [value] when it is created, so
+    // a method change that re-picks the account needs a fresh one.
+    key: ValueKey('account-$_kind-$_payment'),
     value: store.activeAssetAccounts.any((account) => account.id == _accountId)
         ? _accountId
         : null,
@@ -452,6 +452,18 @@ class _QuickEntryEditorState extends ConsumerState<_QuickEntryEditor> {
       _error = null;
     });
     if (_kind == QuickEntryKind.expense) {
+      final sourceError = store.paymentSourceError(
+        _payment,
+        accountId: _accountId,
+        cardId: _cardId,
+      );
+      if (sourceError != null) {
+        setState(() {
+          _submitting = false;
+          _error = sourceError;
+        });
+        return;
+      }
       final card = store.cardById(_cardId);
       await store.upsertExpense(
         Expense(

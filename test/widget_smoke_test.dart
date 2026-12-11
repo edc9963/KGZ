@@ -2000,6 +2000,96 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('switching 信用卡 → 現金 re-picks the payment account', (
+    tester,
+  ) async {
+    final now = DateTime(2026, 8, 7);
+    Account account(String id, String name, String type) => Account(
+      id: id,
+      userId: 'user',
+      name: name,
+      institution: '',
+      type: type,
+      currency: 'TWD',
+      openingBalanceMinor: 100000,
+      isActive: true,
+      note: '',
+      createdAt: now,
+      updatedAt: now,
+    );
+    final store = await _makeStore(
+      auth: _WidgetAuth()..signedIn = true,
+      finance: _WidgetFinance(
+        data: AppData(
+          settings: const UserSettings(
+            defaultPaymentMethod: PaymentMethod.creditCard,
+          ),
+          accounts: [
+            account('bank', '薪轉帳戶', '銀行帳戶'),
+            account(systemCashAccountId, '現金', '現金'),
+          ],
+          cards: const [
+            CreditCard(
+              id: 'card',
+              userId: 'user',
+              name: '玫瑰卡',
+              bank: '台新',
+              lastFour: '1234',
+              closingDay: 15,
+              dueDay: 28,
+              autoDebitDay: 28,
+              debitAccountId: 'bank',
+              isActive: true,
+              note: '',
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appStoreProvider.overrideWith((ref) => store)],
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          builder: kgzForuiBuilder,
+          home: const Scaffold(
+            body: SingleChildScrollView(child: ExpensesPage(createOnOpen: true)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('玫瑰卡 •1234'), findsOneWidget);
+
+    await tester.tap(find.byType(KgzSelect<PaymentMethod>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('現金').last);
+    await tester.pumpAndSettle();
+
+    // The card is gone and the account field shows the cash wallet.
+    expect(find.text('玫瑰卡 •1234'), findsNothing);
+    expect(find.text('付款帳戶'), findsOneWidget);
+    final accountSelect = tester.widget<KgzSelect<String>>(
+      find.byType(KgzSelect<String>).last,
+    );
+    expect(accountSelect.value, systemCashAccountId);
+
+    await tester.enterText(find.widgetWithText(FTextFormField, '消費項目'), '早餐');
+    await enterMoneyFieldValue(
+      tester,
+      find.widgetWithText(FTextFormField, '金額'),
+      '80',
+    );
+    await tester.tap(find.widgetWithText(FButton, '儲存'));
+    await tester.pumpAndSettle();
+
+    final saved = store.data.expenses.single;
+    expect(saved.paymentMethod, PaymentMethod.cash);
+    expect(saved.accountId, systemCashAccountId);
+    expect(saved.cardId, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('income editor saves into the selected account', (tester) async {
     final auth = _WidgetAuth()..signedIn = true;
     final now = DateTime(2026, 8, 7);

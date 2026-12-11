@@ -217,6 +217,85 @@ class LedgerQueries {
     return bankTransferAccounts.firstOrNull?.id;
   }
 
+  // ---------------------------------------------------------------------
+  // Payment method ⇄ payment source
+  // ---------------------------------------------------------------------
+
+  /// The account an expense paid with [method] should draw on after the
+  /// user picks that method: [current] when it still fits, otherwise the
+  /// natural one (現金 → the system cash wallet, 銀行轉帳 → the default bank
+  /// account). Null for methods that don't take an account (cards, telecom).
+  String? defaultAccountFor(PaymentMethod method, {String? current}) {
+    final accounts = activeAssetAccounts;
+    bool valid(String? id) => accounts.any((item) => item.id == id);
+    switch (method) {
+      case PaymentMethod.creditCard:
+      case PaymentMethod.debitCard:
+      case PaymentMethod.telecomBill:
+        return null;
+      case PaymentMethod.cash:
+        if (valid(systemCashAccountId)) return systemCashAccountId;
+        final wallet = accounts
+            .where((item) => item.type == '現金')
+            .firstOrNull
+            ?.id;
+        return wallet ?? (valid(current) ? current : accounts.firstOrNull?.id);
+      case PaymentMethod.transfer:
+        if (bankTransferAccounts.any((item) => item.id == current)) {
+          return current;
+        }
+        return defaultBankTransferAccountId ??
+            (valid(current) && current != systemCashAccountId
+                ? current
+                : accounts
+                      .where((item) => item.id != systemCashAccountId)
+                      .firstOrNull
+                      ?.id);
+      default:
+        return valid(current) ? current : accounts.firstOrNull?.id;
+    }
+  }
+
+  /// The card an expense paid with [method] should use: [current] when it is
+  /// an active card of the right kind, otherwise the first such card. Null
+  /// for methods that don't use a card.
+  String? defaultCardFor(PaymentMethod method, {String? current}) {
+    final bool Function(CreditCard) kind = switch (method) {
+      PaymentMethod.creditCard => (card) => card.isCredit,
+      PaymentMethod.debitCard => (card) => card.isDebit,
+      _ => (_) => false,
+    };
+    if (method != PaymentMethod.creditCard &&
+        method != PaymentMethod.debitCard) {
+      return null;
+    }
+    final cards = _data.cards.where((card) => card.isActive && kind(card));
+    if (cards.any((card) => card.id == current)) return current;
+    return cards.firstOrNull?.id;
+  }
+
+  /// Why [accountId]/[cardId] can't be saved with [method], or null when
+  /// they match (e.g. 現金 must draw on an asset account, never a card).
+  String? paymentSourceError(
+    PaymentMethod method, {
+    String? accountId,
+    String? cardId,
+  }) {
+    final card = _data.cards.where((item) => item.id == cardId).firstOrNull;
+    switch (method) {
+      case PaymentMethod.creditCard:
+        return card != null && card.isCredit ? null : '請選擇信用卡';
+      case PaymentMethod.debitCard:
+        return card != null && card.isDebit ? null : '請選擇金融卡';
+      case PaymentMethod.telecomBill:
+        return null;
+      default:
+        return activeAssetAccounts.any((item) => item.id == accountId)
+            ? null
+            : '請選擇付款帳戶';
+    }
+  }
+
   Account? accountById(String? id) =>
       _data.accounts.where((item) => item.id == id).firstOrNull;
 

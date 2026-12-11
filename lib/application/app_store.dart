@@ -437,6 +437,15 @@ class AppStore extends ChangeNotifier {
 
   List<Account> get bankTransferAccounts => ledger.bankTransferAccounts;
   List<Account> get activeAssetAccounts => ledger.activeAssetAccounts;
+  String? defaultAccountFor(PaymentMethod method, {String? current}) =>
+      ledger.defaultAccountFor(method, current: current);
+  String? defaultCardFor(PaymentMethod method, {String? current}) =>
+      ledger.defaultCardFor(method, current: current);
+  String? paymentSourceError(
+    PaymentMethod method, {
+    String? accountId,
+    String? cardId,
+  }) => ledger.paymentSourceError(method, accountId: accountId, cardId: cardId);
   String get lastCollectionMethod => ledger.lastCollectionMethod;
   ({String method, String? accountId})? collectionPreferenceForMember(
     String name,

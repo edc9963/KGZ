@@ -936,7 +936,15 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                           PaymentMethod.selectableWith(existing?.paymentMethod)
                               .map((value) => KgzSelectItem(value, value.label))
                               .toList(),
-                      onChanged: (value) => setState(() => method = value!),
+                      onChanged: (value) => setState(() {
+                        method = value!;
+                        accountId =
+                            store.defaultAccountFor(method, current: accountId) ??
+                            accountId;
+                        cardId =
+                            store.defaultCardFor(method, current: cardId) ??
+                            cardId;
+                      }),
                     ),
                     const SizedBox(height: AppGap.md),
                     Row(
@@ -979,6 +987,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                     if (method == PaymentMethod.creditCard ||
                         method == PaymentMethod.debitCard)
                       KgzSelect<String>(
+                        key: ValueKey('payment-source-$method'),
                         value:
                             store.data.cards.any(
                               (c) =>
@@ -1015,6 +1024,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                       )
                     else if (method == PaymentMethod.telecomBill)
                       KgzSelect<String>(
+                        key: ValueKey('payment-source-$method'),
                         value:
                             store.bankTransferAccounts.any(
                               (a) => a.id == telecomDebitAccountId,
@@ -1035,6 +1045,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                       )
                     else
                       KgzSelect<String>(
+                        key: ValueKey('payment-source-$method'),
                         value:
                             store.activeAssetAccounts.any(
                               (a) => a.id == accountId,
@@ -1116,6 +1127,15 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                           rule.isTelecom,
                     )) {
                   showNotice(context, '只能啟用一組電信帳單固定支出', error: true);
+                  return;
+                }
+                final sourceError = store.paymentSourceError(
+                  method,
+                  accountId: accountId,
+                  cardId: cardId,
+                );
+                if (sourceError != null) {
+                  showNotice(context, sourceError, error: true);
                   return;
                 }
                 await store.upsertRecurringExpense(
@@ -1375,7 +1395,14 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       items: PaymentMethod.selectableWith(
         existing?.paymentMethod,
       ).map((value) => KgzSelectItem(value, value.label)).toList(),
-      onChanged: (value) => setDialogState(() => method = value!),
+      onChanged: (value) => setDialogState(() {
+        method = value!;
+        // Never leave a source that belongs to the previous method selected
+        // (信用卡 → 現金 used to keep the card): pick the matching default.
+        accountId =
+            store.defaultAccountFor(method, current: accountId) ?? accountId;
+        cardId = store.defaultCardFor(method, current: cardId) ?? cardId;
+      }),
     );
     await showFDialog<void>(
       useRootNavigator: true,
@@ -1448,6 +1475,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                     if (method == PaymentMethod.creditCard ||
                         method == PaymentMethod.debitCard)
                       KgzSelect<String>(
+                        key: ValueKey('payment-source-$method'),
                         value:
                             store.data.cards.any(
                               (item) =>
@@ -1493,6 +1521,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                       )
                     else
                       KgzSelect<String>(
+                        key: ValueKey('payment-source-$method'),
                         value:
                             store.activeAssetAccounts.any(
                               (item) => item.id == accountId,
@@ -1547,6 +1576,15 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 if (!formKey.currentState!.validate()) return;
                 if (method == PaymentMethod.telecomBill &&
                     store.activeTelecomExpense == null) {
+                  return;
+                }
+                final sourceError = store.paymentSourceError(
+                  method,
+                  accountId: accountId,
+                  cardId: cardId,
+                );
+                if (sourceError != null) {
+                  showNotice(context, sourceError, error: true);
                   return;
                 }
                 await store.upsertExpense(

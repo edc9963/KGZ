@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quick_ledger/application/app_store.dart';
-import 'package:quick_ledger/data/download_service_stub.dart';
 import 'package:quick_ledger/data/repositories.dart';
 import 'package:quick_ledger/domain/financial_reports.dart';
 import 'package:quick_ledger/domain/models.dart';
