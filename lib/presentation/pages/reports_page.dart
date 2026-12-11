@@ -86,7 +86,10 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
   @override
   Widget build(BuildContext context) {
     final store = ref.watch(appStoreProvider);
-    final service = FinancialReportService(store.data);
+    final service = FinancialReportService(
+      store.data,
+      liveNetWorth: store.netWorthBreakdown,
+    );
     final snapshot = service.build(_period);
     final netWorthTrend = service.netWorthTrend(_period.end);
     final currency = store.data.settings.defaultCurrency;
@@ -414,7 +417,11 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                   ],
                 )
               : Column(
-                  children: [charts[0], const SizedBox(height: AppGap.lg), charts[1]],
+                  children: [
+                    charts[0],
+                    const SizedBox(height: AppGap.lg),
+                    charts[1],
+                  ],
                 );
         },
       ),
@@ -436,7 +443,11 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                   ],
                 )
               : Column(
-                  children: [charts[0], const SizedBox(height: AppGap.lg), charts[1]],
+                  children: [
+                    charts[0],
+                    const SizedBox(height: AppGap.lg),
+                    charts[1],
+                  ],
                 );
         },
       ),
@@ -577,7 +588,9 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                               padding: const EdgeInsets.only(top: 8),
                               child: Text(
                                 '${points[index].month.month}月',
-                                style: const TextStyle(fontSize: AppFontSize.micro),
+                                style: const TextStyle(
+                                  fontSize: AppFontSize.micro,
+                                ),
                               ),
                             );
                           },
@@ -1055,7 +1068,10 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                           width: dateWidth,
                           child: Text(
                             dateText(item.date),
-                            style: TextStyle(color: muted, fontSize: AppFontSize.small),
+                            style: TextStyle(
+                              color: muted,
+                              fontSize: AppFontSize.small,
+                            ),
                           ),
                         ),
                         Expanded(
@@ -1180,7 +1196,9 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
                               '${points[index].month.month}月',
-                              style: const TextStyle(fontSize: AppFontSize.micro),
+                              style: const TextStyle(
+                                fontSize: AppFontSize.micro,
+                              ),
                             ),
                           );
                         },

@@ -40,7 +40,10 @@ Future<void> main() async {
   // Read the address the page was opened at before anything renders: the
   // splash MaterialApp below reports its own "/" route to the browser, which
   // replaced the URL, so a refresh on /expenses used to land on 總覽.
-  final launchLocation = kIsWeb ? appLaunchLocation(currentBrowserUri()) : null;
+  final launchUri = kIsWeb ? currentBrowserUri() : null;
+  final launchLocation = launchUri == null
+      ? null
+      : appLaunchLocation(launchUri);
   // Read local preferences first (fast, no network) so even the splash
   // screen's first frame already knows the user's light/dark/system choice
   // instead of flashing light and then flipping to dark.

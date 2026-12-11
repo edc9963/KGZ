@@ -6,6 +6,7 @@ import '../data/repositories.dart';
 import '../data/ocr_models.dart';
 import '../domain/financial_reports.dart';
 import '../domain/models.dart';
+import '../domain/net_worth.dart';
 import 'stores/accounts_manager.dart';
 import 'stores/cards_manager.dart';
 import 'stores/categories_manager.dart';
@@ -528,6 +529,7 @@ class AppStore extends ChangeNotifier {
       ledger.investmentTrend(months: months);
   int get totalAssetsMinor => ledger.totalAssetsMinor;
   int get netWorthMinor => ledger.netWorthMinor;
+  NetWorthBreakdown get netWorthBreakdown => ledger.netWorthBreakdown;
   List<ReminderItem> get reminders => ledger.reminders;
 
   // ---------------------------------------------------------------------

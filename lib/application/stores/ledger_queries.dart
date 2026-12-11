@@ -1,5 +1,6 @@
 import '../../domain/financial_reports.dart';
 import '../../domain/models.dart';
+import '../../domain/net_worth.dart';
 import 'first_or_null.dart';
 
 /// Read-only, derived views over [AppData] — account balances, the unified
@@ -43,6 +44,9 @@ class LedgerQueries {
 
   AppData? _holdingsFor;
   Map<String, Holding>? _holdingsCache;
+
+  AppData? _netWorthFor;
+  NetWorthBreakdown? _netWorthCache;
 
   AppData? _investmentTrendFor;
   final Map<int, List<InvestmentTrendPoint>> _investmentTrendCache = {};
@@ -937,19 +941,7 @@ class LedgerQueries {
         .toSet();
   }
 
-  int get depositTotalMinor {
-    var total = 0;
-    for (final account in _data.accounts.where(
-      (item) => item.kind == FinancialAccountKind.asset,
-    )) {
-      final converted = convertToDefault(
-        accountBalance(account.id),
-        account.currency,
-      );
-      if (converted != null) total += converted;
-    }
-    return total;
-  }
+  int get depositTotalMinor => netWorthBreakdown.depositTotalMinor;
 
   Map<String, Holding> get holdings {
     final data = _data;
@@ -1039,18 +1031,48 @@ class LedgerQueries {
     }
   }
 
-  int get investmentValueMinor {
-    var total = 0;
-    for (final product in _data.products) {
+  int get investmentValueMinor => netWorthBreakdown.investmentValueMinor;
+
+  /// The live 淨資產 and its parts — the single source every page (總覽、
+  /// 資產、財務報表) reads, so they can never disagree. Memoized per
+  /// [AppData] snapshot like [holdings].
+  NetWorthBreakdown get netWorthBreakdown {
+    final data = _data;
+    final cached = _netWorthCache;
+    if (cached != null && identical(_netWorthFor, data)) return cached;
+    final accounts = <NetWorthLine>[];
+    for (final account in data.accounts.where(
+      (item) => item.kind == FinancialAccountKind.asset,
+    )) {
+      final converted = convertToDefault(
+        accountBalance(account.id),
+        account.currency,
+      );
+      if (converted == null || converted == 0) continue;
+      accounts.add(NetWorthLine(label: account.name, amountMinor: converted));
+    }
+    final investments = <NetWorthLine>[];
+    for (final product in data.products) {
       final holding = holdings[product.id];
-      if (holding == null) continue;
+      if (holding == null || holding.quantityMicros <= 0) continue;
       final value =
           (holding.quantityMicros * product.currentPriceMinor / 1000000)
               .round();
       final converted = convertToDefault(value, product.currency);
-      if (converted != null) total += converted;
+      if (converted == null || converted == 0) continue;
+      investments.add(
+        NetWorthLine(label: product.name, amountMinor: converted),
+      );
     }
-    return total;
+    final result = NetWorthBreakdown(
+      accounts: accounts,
+      investments: investments,
+      receivablesMinor: receivablesDefaultMinor,
+      cardLiabilityMinor: pendingCardDefaultMinor,
+      telecomLiabilityMinor: pendingTelecomDefaultMinor,
+    );
+    _netWorthFor = data;
+    return _netWorthCache = result;
   }
 
   /// Month-end investment value vs. cost basis for the last [months] months,
@@ -1070,10 +1092,8 @@ class LedgerQueries {
     );
   }
 
-  int get totalAssetsMinor =>
-      depositTotalMinor + investmentValueMinor + receivablesDefaultMinor;
-  int get netWorthMinor =>
-      totalAssetsMinor - pendingCardDefaultMinor - pendingTelecomDefaultMinor;
+  int get totalAssetsMinor => netWorthBreakdown.totalAssetsMinor;
+  int get netWorthMinor => netWorthBreakdown.netWorthMinor;
 
   List<ReminderItem> get reminders {
     if (!_data.settings.remindersEnabled) return const [];

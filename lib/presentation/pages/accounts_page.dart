@@ -72,6 +72,20 @@ class AccountsPage extends ConsumerWidget {
             minWidth: 210,
             children: [
               SummaryCard(
+                label: '投資現值',
+                value: moneyText(
+                  store.investmentValueMinor,
+                  currency: store.data.settings.defaultCurrency,
+                  mask: mask,
+                ),
+                compactValue: compactMoneyText(
+                  store.investmentValueMinor,
+                  currency: store.data.settings.defaultCurrency,
+                  mask: mask,
+                ),
+                icon: Icons.trending_up_rounded,
+              ),
+              SummaryCard(
                 label: '信用卡負債',
                 value: moneyText(
                   store.pendingCardDefaultMinor,
@@ -100,6 +114,22 @@ class AccountsPage extends ConsumerWidget {
                 ),
                 icon: Icons.request_quote_outlined,
               ),
+              if (store.pendingTelecomDefaultMinor > 0)
+                SummaryCard(
+                  label: '電信帳單待繳',
+                  value: moneyText(
+                    store.pendingTelecomDefaultMinor,
+                    currency: store.data.settings.defaultCurrency,
+                    mask: mask,
+                  ),
+                  compactValue: compactMoneyText(
+                    store.pendingTelecomDefaultMinor,
+                    currency: store.data.settings.defaultCurrency,
+                    mask: mask,
+                  ),
+                  icon: Icons.phone_iphone_outlined,
+                  tone: Theme.of(context).colorScheme.error,
+                ),
               SummaryCard(
                 label: '淨資產',
                 value: moneyText(
@@ -112,6 +142,9 @@ class AccountsPage extends ConsumerWidget {
                   currency: store.data.settings.defaultCurrency,
                   mask: mask,
                 ),
+                caption: store.pendingTelecomDefaultMinor > 0
+                    ? '存款＋投資＋應收－卡費－電信'
+                    : '存款＋投資＋應收－卡費',
                 icon: Icons.insights_outlined,
                 tone: context.colors.assetFigure,
               ),
@@ -1157,7 +1190,10 @@ class _AccountRow extends StatelessWidget {
             account.type,
             account.currency,
           ].where((value) => value.isNotEmpty).join(' · '),
-          style: TextStyle(fontSize: AppFontSize.caption, color: context.colors.textMuted),
+          style: TextStyle(
+            fontSize: AppFontSize.caption,
+            color: context.colors.textMuted,
+          ),
         ),
         suffix: Row(
           mainAxisSize: MainAxisSize.min,

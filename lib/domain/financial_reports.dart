@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'net_worth.dart';
 
 enum ReportIssueSeverity { info, warning }
 
@@ -218,9 +219,23 @@ class FinancialReportSnapshot {
 }
 
 class FinancialReportService {
-  FinancialReportService(this.data);
+  /// [liveNetWorth] is the app's live 淨資產 (see
+  /// `LedgerQueries.netWorthBreakdown`). When given, any period that reaches
+  /// today uses it for the balance sheet instead of re-deriving balances
+  /// here, so 報表 always shows the same 淨資產 as 總覽 and 資產. [today]
+  /// defaults to the current date and only exists for tests.
+  FinancialReportService(this.data, {this.liveNetWorth, DateTime? today})
+    : _today = today ?? DateTime.now();
 
   final AppData data;
+  final NetWorthBreakdown? liveNetWorth;
+  final DateTime _today;
+
+  bool _reachesToday(DateTime asOf) => !DateTime(
+    asOf.year,
+    asOf.month,
+    asOf.day,
+  ).isBefore(DateTime(_today.year, _today.month, _today.day));
   final List<ReportDataQualityIssue> _issues = [];
 
   /// The category name a 代訂 order's own (`isSelf`) consumption is grouped
@@ -261,6 +276,8 @@ class FinancialReportService {
       final asOf = monthEnd.isAfter(end) ? end : monthEnd;
       final snapshot = FinancialReportService(
         data,
+        liveNetWorth: liveNetWorth,
+        today: _today,
       ).build(ReportPeriod(start: month, end: asOf));
       return NetWorthTrendPoint(month: month, amountMinor: snapshot.netWorth);
     });
@@ -310,98 +327,10 @@ class FinancialReportService {
 
   FinancialReportSnapshot build(ReportPeriod period) {
     _issues.clear();
-    final assets = <StatementLine>[];
-    final liabilities = <StatementLine>[];
-    final cashChildren = <StatementLine>[];
-    var positiveCash = 0;
-    var overdrafts = 0;
-    for (final account in data.accounts) {
-      final native = _accountBalanceAt(account, period.end);
-      if (native == 0) continue;
-      final converted = _convert(native.abs(), account.currency, period.end);
-      final line = StatementLine(
-        label: account.name,
-        amountMinor: converted,
-        estimated: _isEstimatedRate(account.currency, period.end),
-      );
-      if (native > 0) {
-        positiveCash += converted;
-        cashChildren.add(line);
-      } else {
-        overdrafts += converted;
-      }
-    }
-    if (positiveCash > 0) {
-      assets.add(
-        StatementLine(
-          label: '現金及存款',
-          amountMinor: positiveCash,
-          children: cashChildren,
-        ),
-      );
-    }
-
-    final investmentLines = <StatementLine>[];
-    var investmentTotal = 0;
-    for (final product in data.products) {
-      final holding = _holdingAt(product.id, period.end);
-      if (holding.quantityMicros <= 0) continue;
-      final price = _priceAt(product, period.end);
-      final native = (holding.quantityMicros * price.priceMinor / 1000000)
-          .round();
-      final converted = _convert(native, product.currency, period.end);
-      investmentTotal += converted;
-      investmentLines.add(
-        StatementLine(
-          label: product.name,
-          amountMinor: converted,
-          estimated:
-              price.estimated || _isEstimatedRate(product.currency, period.end),
-        ),
-      );
-    }
-    if (investmentTotal > 0) {
-      assets.add(
-        StatementLine(
-          label: '投資市值',
-          amountMinor: investmentTotal,
-          children: investmentLines,
-          estimated: investmentLines.any((line) => line.estimated),
-        ),
-      );
-    }
-
-    final receivables = _receivablesAt(period.end);
-    if (receivables > 0) {
-      assets.add(
-        StatementLine(
-          label: '代收應收款',
-          amountMinor: _convert(receivables, 'TWD', period.end),
-        ),
-      );
-    }
-    final cards = _cardLiabilityAt(period.end);
-    if (cards > 0) {
-      liabilities.add(
-        StatementLine(
-          label: '信用卡未付款',
-          amountMinor: _convert(cards, 'TWD', period.end),
-        ),
-      );
-    }
-    final telecom = _telecomLiabilityAt(period.end);
-    if (telecom > 0) {
-      liabilities.add(
-        StatementLine(
-          label: '電信帳單未付款',
-          amountMinor: _convert(telecom, 'TWD', period.end),
-        ),
-      );
-    }
-    if (overdrafts > 0) {
-      liabilities.add(StatementLine(label: '帳戶透支', amountMinor: overdrafts));
-    }
-
+    final live = liveNetWorth;
+    final (assets, liabilities) = live != null && _reachesToday(period.end)
+        ? _balanceSheetFrom(live)
+        : _balanceSheetAt(period.end);
     final pnl = _profitAndLoss(period);
     final cash = _cashFlow(period);
     final startDay = period.start.subtract(const Duration(days: 1));
@@ -452,6 +381,160 @@ class FinancialReportService {
       monthlyTrend: monthlyTrend,
       issues: List.unmodifiable(_issues),
     );
+  }
+
+  (List<StatementLine>, List<StatementLine>) _balanceSheetFrom(
+    NetWorthBreakdown live,
+  ) {
+    final assets = <StatementLine>[];
+    final liabilities = <StatementLine>[];
+    final cash = [
+      for (final line in live.accounts)
+        if (line.amountMinor > 0)
+          StatementLine(label: line.label, amountMinor: line.amountMinor),
+    ];
+    final positiveCash = cash.fold(0, (sum, line) => sum + line.amountMinor);
+    if (positiveCash > 0) {
+      assets.add(
+        StatementLine(
+          label: '現金及存款',
+          amountMinor: positiveCash,
+          children: cash,
+        ),
+      );
+    }
+    if (live.investmentValueMinor > 0) {
+      assets.add(
+        StatementLine(
+          label: '投資市值',
+          amountMinor: live.investmentValueMinor,
+          children: [
+            for (final line in live.investments)
+              StatementLine(label: line.label, amountMinor: line.amountMinor),
+          ],
+        ),
+      );
+    }
+    if (live.receivablesMinor > 0) {
+      assets.add(
+        StatementLine(label: '代收應收款', amountMinor: live.receivablesMinor),
+      );
+    }
+    if (live.cardLiabilityMinor > 0) {
+      liabilities.add(
+        StatementLine(label: '信用卡未付款', amountMinor: live.cardLiabilityMinor),
+      );
+    }
+    if (live.telecomLiabilityMinor > 0) {
+      liabilities.add(
+        StatementLine(
+          label: '電信帳單未付款',
+          amountMinor: live.telecomLiabilityMinor,
+        ),
+      );
+    }
+    final overdrafts = live.accounts
+        .where((line) => line.amountMinor < 0)
+        .fold(0, (sum, line) => sum - line.amountMinor);
+    if (overdrafts > 0) {
+      liabilities.add(StatementLine(label: '帳戶透支', amountMinor: overdrafts));
+    }
+    return (assets, liabilities);
+  }
+
+  (List<StatementLine>, List<StatementLine>) _balanceSheetAt(DateTime asOf) {
+    final assets = <StatementLine>[];
+    final liabilities = <StatementLine>[];
+    final cashChildren = <StatementLine>[];
+    var positiveCash = 0;
+    var overdrafts = 0;
+    for (final account in data.accounts) {
+      final native = _accountBalanceAt(account, asOf);
+      if (native == 0) continue;
+      final converted = _convert(native.abs(), account.currency, asOf);
+      final line = StatementLine(
+        label: account.name,
+        amountMinor: converted,
+        estimated: _isEstimatedRate(account.currency, asOf),
+      );
+      if (native > 0) {
+        positiveCash += converted;
+        cashChildren.add(line);
+      } else {
+        overdrafts += converted;
+      }
+    }
+    if (positiveCash > 0) {
+      assets.add(
+        StatementLine(
+          label: '現金及存款',
+          amountMinor: positiveCash,
+          children: cashChildren,
+        ),
+      );
+    }
+
+    final investmentLines = <StatementLine>[];
+    var investmentTotal = 0;
+    for (final product in data.products) {
+      final holding = _holdingAt(product.id, asOf);
+      if (holding.quantityMicros <= 0) continue;
+      final price = _priceAt(product, asOf);
+      final native = (holding.quantityMicros * price.priceMinor / 1000000)
+          .round();
+      final converted = _convert(native, product.currency, asOf);
+      investmentTotal += converted;
+      investmentLines.add(
+        StatementLine(
+          label: product.name,
+          amountMinor: converted,
+          estimated:
+              price.estimated || _isEstimatedRate(product.currency, asOf),
+        ),
+      );
+    }
+    if (investmentTotal > 0) {
+      assets.add(
+        StatementLine(
+          label: '投資市值',
+          amountMinor: investmentTotal,
+          children: investmentLines,
+          estimated: investmentLines.any((line) => line.estimated),
+        ),
+      );
+    }
+
+    final receivables = _receivablesAt(asOf);
+    if (receivables > 0) {
+      assets.add(
+        StatementLine(
+          label: '代收應收款',
+          amountMinor: _convert(receivables, 'TWD', asOf),
+        ),
+      );
+    }
+    final cards = _cardLiabilityAt(asOf);
+    if (cards > 0) {
+      liabilities.add(
+        StatementLine(
+          label: '信用卡未付款',
+          amountMinor: _convert(cards, 'TWD', asOf),
+        ),
+      );
+    }
+    final telecom = _telecomLiabilityAt(asOf);
+    if (telecom > 0) {
+      liabilities.add(
+        StatementLine(
+          label: '電信帳單未付款',
+          amountMinor: _convert(telecom, 'TWD', asOf),
+        ),
+      );
+    }
+    if (overdrafts > 0) {
+      liabilities.add(StatementLine(label: '帳戶透支', amountMinor: overdrafts));
+    }
+    return (assets, liabilities);
   }
 
   int _accountBalanceAt(Account account, DateTime asOf) {
