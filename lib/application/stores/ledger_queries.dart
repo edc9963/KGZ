@@ -800,6 +800,21 @@ class LedgerQueries {
         : CardBillStatus.unpaid;
   }
 
+  /// Days past the due date, or null unless [billStatus] itself says
+  /// 已逾期 — a paid (or nothing-to-pay) bill is never overdue, however old
+  /// its due date. The bill card and the 已逾期 filter both read this.
+  int? billOverdueDays(CardBill bill, {DateTime? now}) {
+    if (billStatus(bill, now: now) != CardBillStatus.overdue) return null;
+    final instant = now ?? DateTime.now();
+    final today = DateTime(instant.year, instant.month, instant.day);
+    final due = DateTime(
+      bill.dueDate.year,
+      bill.dueDate.month,
+      bill.dueDate.day,
+    );
+    return today.difference(due).inDays;
+  }
+
   ({DateTime closingDate, DateTime dueDate, DateTime autoDebitDate})
   cardBillingDates(CreditCard card, int year, int month) {
     DateTime clamped(int y, int m, int day) {

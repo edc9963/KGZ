@@ -1350,6 +1350,9 @@ class _BillsListState extends ConsumerState<_BillsList> {
                       bill.dueDate.month,
                       bill.dueDate.day,
                     ).difference(DateTime(now.year, now.month, now.day)).inDays;
+                    // Same rule as the 已逾期 filter: only an unpaid bill
+                    // past its due date counts as overdue.
+                    final overdueDays = store.billOverdueDays(bill, now: now);
                     return KgzCard(
                       child: FTappable(
                         onPress: () => _showDetails(context, store, bill),
@@ -1370,11 +1373,26 @@ class _BillsListState extends ConsumerState<_BillsList> {
                                     '截止 ${dateText(bill.dueDate)}・自動扣款 ${dateText(bill.autoDebitDate)}',
                                   ),
                                   Text(
-                                    dueDays < 0
-                                        ? '已逾期 ${-dueDays} 天'
+                                    status == CardBillStatus.paid
+                                        ? bill.paidAt == null
+                                              ? '已繳清'
+                                              : '已繳清・${dateText(bill.paidAt!)}'
+                                        : status == CardBillStatus.noPayment
+                                        ? '本期無需繳款'
+                                        : overdueDays != null
+                                        ? '已逾期 $overdueDays 天'
+                                        : dueDays < 0
+                                        ? '已過截止日'
                                         : dueDays == 0
                                         ? '今天截止'
                                         : '距截止 $dueDays 天',
+                                    style: overdueDays != null
+                                        ? TextStyle(
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.error,
+                                          )
+                                        : null,
                                   ),
                                   if (_statementFor(bill) case final statement?)
                                     _StatementBadge(

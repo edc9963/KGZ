@@ -498,6 +498,8 @@ class AppStore extends ChangeNotifier {
   int outstandingBillMinor(CardBill bill) => ledger.outstandingBillMinor(bill);
   CardBillStatus billStatus(CardBill bill, {DateTime? now}) =>
       ledger.billStatus(bill, now: now);
+  int? billOverdueDays(CardBill bill, {DateTime? now}) =>
+      ledger.billOverdueDays(bill, now: now);
   ({DateTime closingDate, DateTime dueDate, DateTime autoDebitDate})
   cardBillingDates(CreditCard card, int year, int month) =>
       ledger.cardBillingDates(card, year, month);
