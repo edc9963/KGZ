@@ -704,6 +704,7 @@ class _MigrationCard extends StatelessWidget {
     final localCount = financeItemCount(local);
     final cloudCount = financeItemCount(store.data);
     final bothExist = store.cloudExists && cloudCount > 0;
+    final diff = compareFinanceData(store.data, local);
     return PopScope(
       canPop: false,
       child: Padding(
@@ -731,7 +732,11 @@ class _MigrationCard extends StatelessWidget {
                   ),
                   if (bothExist) ...[
                     const SizedBox(height: AppGap.sm),
-                    const Text('合併時，相同 ID 會保留雲端版本，本機獨有資料會加入。'),
+                    Text(
+                      '本機獨有 ${diff.localOnly} 筆、'
+                      '與雲端內容不同 ${diff.conflicts} 筆。'
+                      '建議「安全合併」：相同 ID 保留雲端版本，本機獨有資料會加入，不會刪除任何資料。',
+                    ),
                   ],
                   if (store.isSaving) ...[
                     const SizedBox(height: AppGap.xl),
@@ -812,7 +817,11 @@ class _MigrationCard extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           onPress: store.isSaving
                               ? null
-                              : () => _confirmReplace(context),
+                              : () => _confirmReplace(
+                                  context,
+                                  localCount: localCount,
+                                  cloudCount: cloudCount,
+                                ),
                           child: const Text('以本機取代雲端'),
                         ),
                     ],
@@ -826,13 +835,20 @@ class _MigrationCard extends StatelessWidget {
     );
   }
 
-  Future<void> _confirmReplace(BuildContext context) async {
+  Future<void> _confirmReplace(
+    BuildContext context, {
+    required int localCount,
+    required int cloudCount,
+  }) async {
     final confirmed = await showFDialog<bool>(
       useRootNavigator: true,
       context: context,
       builder: (context, _, _) => KgzDialog(
         title: const Text('取代雲端資料？'),
-        content: const Text('雲端現有資料會被本機版本取代。這個動作無法自動復原。'),
+        content: Text(
+          '雲端現有 $cloudCount 筆資料會被本機的 $localCount 筆覆蓋，'
+          '只存在雲端的紀錄會被刪除。這個動作無法自動復原。',
+        ),
         actions: [
           FButton(
             variant: FButtonVariant.ghost,
