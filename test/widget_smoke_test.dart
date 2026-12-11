@@ -2060,6 +2060,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('玫瑰卡 •1234'), findsOneWidget);
+    // Nothing filled in yet: 儲存 is disabled rather than merely failing.
+    expect(
+      tester.widget<FButton>(find.widgetWithText(FButton, '儲存')).onPress,
+      isNull,
+    );
 
     await tester.tap(find.byType(KgzSelect<PaymentMethod>));
     await tester.pumpAndSettle();

@@ -321,7 +321,11 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 final chart = _expenseCategoryChart(store);
                 if (constraints.maxWidth < 900) {
                   return Column(
-                    children: [list, const SizedBox(height: AppGap.lg), chart],
+                    children: [
+                      list,
+                      const SizedBox(height: AppGap.lg),
+                      chart,
+                    ],
                   );
                 }
                 return Row(
@@ -399,7 +403,9 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
         return DecoratedBox(
           decoration: BoxDecoration(
             color: context.colors.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppRadius.xl),
+            ),
           ),
           child: SafeArea(
             child: ConstrainedBox(
@@ -523,7 +529,12 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 builder: (context) {
                   return Container(
                     width: double.infinity,
-                    padding: EdgeInsets.fromLTRB(16, index == 0 ? 14 : 18, 16, 6),
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      index == 0 ? 14 : 18,
+                      16,
+                      6,
+                    ),
                     child: Text(
                       _dateGroupLabel(record.date),
                       style: TextStyle(
@@ -939,7 +950,10 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                       onChanged: (value) => setState(() {
                         method = value!;
                         accountId =
-                            store.defaultAccountFor(method, current: accountId) ??
+                            store.defaultAccountFor(
+                              method,
+                              current: accountId,
+                            ) ??
                             accountId;
                         cardId =
                             store.defaultCardFor(method, current: cardId) ??
@@ -1375,7 +1389,9 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       controller: amount,
       label: Text('金額'),
       prefixText: r'NT$ ',
-      validator: (value) => parseMoney(value ?? '') <= 0 ? '金額需大於 0' : null,
+      allowNegative: false,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      validator: validateMoneyInput,
     );
     Widget categoryField(StateSetter setDialogState) => KgzSelect<String>(
       value: category,
@@ -1570,53 +1586,61 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
               onPress: () => Navigator.pop(dialogContext),
               child: const Text('取消'),
             ),
-            FButton(
-              mainAxisSize: MainAxisSize.min,
-              onPress: () async {
-                if (!formKey.currentState!.validate()) return;
-                if (method == PaymentMethod.telecomBill &&
-                    store.activeTelecomExpense == null) {
-                  return;
-                }
-                final sourceError = store.paymentSourceError(
-                  method,
-                  accountId: accountId,
-                  cardId: cardId,
-                );
-                if (sourceError != null) {
-                  showNotice(context, sourceError, error: true);
-                  return;
-                }
-                await store.upsertExpense(
-                  Expense(
-                    id: existing?.id ?? store.newId(),
-                    userId: store.userId,
-                    date: date,
-                    amountMinor: parseMoney(amount.text),
-                    paymentMethod: method,
-                    item: item.text.trim(),
-                    category: category,
-                    accountId: method == PaymentMethod.debitCard
-                        ? store.cardById(cardId)?.debitAccountId
-                        : method == PaymentMethod.creditCard ||
-                              method == PaymentMethod.telecomBill
-                        ? null
-                        : accountId,
-                    cardId:
-                        method == PaymentMethod.creditCard ||
-                            method == PaymentMethod.debitCard
-                        ? cardId
-                        : null,
-                    billId: existing?.billId,
-                    merchant: merchant.text.trim(),
-                    note: note.text.trim(),
-                    isNecessary: necessary,
-                    origin: existing?.origin ?? DataOrigin.user,
-                  ),
-                );
-                if (dialogContext.mounted) Navigator.pop(dialogContext);
-              },
-              child: const Text('儲存'),
+            // Disabled until 項目 and a valid 金額 are filled in.
+            ListenableBuilder(
+              listenable: Listenable.merge([item, amount]),
+              builder: (context, _) => FButton(
+                mainAxisSize: MainAxisSize.min,
+                onPress:
+                    validateMoneyInput(amount.text) != null ||
+                        item.text.trim().isEmpty
+                    ? null
+                    : () async {
+                        if (!formKey.currentState!.validate()) return;
+                        if (method == PaymentMethod.telecomBill &&
+                            store.activeTelecomExpense == null) {
+                          return;
+                        }
+                        final sourceError = store.paymentSourceError(
+                          method,
+                          accountId: accountId,
+                          cardId: cardId,
+                        );
+                        if (sourceError != null) {
+                          showNotice(context, sourceError, error: true);
+                          return;
+                        }
+                        await store.upsertExpense(
+                          Expense(
+                            id: existing?.id ?? store.newId(),
+                            userId: store.userId,
+                            date: date,
+                            amountMinor: parseMoney(amount.text),
+                            paymentMethod: method,
+                            item: item.text.trim(),
+                            category: category,
+                            accountId: method == PaymentMethod.debitCard
+                                ? store.cardById(cardId)?.debitAccountId
+                                : method == PaymentMethod.creditCard ||
+                                      method == PaymentMethod.telecomBill
+                                ? null
+                                : accountId,
+                            cardId:
+                                method == PaymentMethod.creditCard ||
+                                    method == PaymentMethod.debitCard
+                                ? cardId
+                                : null,
+                            billId: existing?.billId,
+                            merchant: merchant.text.trim(),
+                            note: note.text.trim(),
+                            isNecessary: necessary,
+                            origin: existing?.origin ?? DataOrigin.user,
+                          ),
+                        );
+                        if (dialogContext.mounted) Navigator.pop(dialogContext);
+                      },
+                child: const Text('儲存'),
+              ),
             ),
           ],
         ),

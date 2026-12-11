@@ -186,8 +186,9 @@ class _QuickEntryEditorState extends ConsumerState<_QuickEntryEditor> {
                             ?.copyWith(fontWeight: FontWeight.w900),
                         label: Text('輸入金額'),
                         prefixText: r'NT$ ',
-                        validator: (value) =>
-                            parseMoney(value ?? '') <= 0 ? '請輸入大於 0 的金額' : null,
+                        allowNegative: false,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        validator: validateMoneyInput,
                       ),
                       const SizedBox(height: AppGap.md),
                       ItemNameField(
@@ -335,16 +336,27 @@ class _QuickEntryEditorState extends ConsumerState<_QuickEntryEditor> {
                 ),
               ),
               const SizedBox(height: AppGap.lg),
-              FButton(
-                size: FButtonSizeVariant.lg,
-                onPress: _submitting || !store.canWrite ? null : _save,
-                prefix: _submitting
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: FCircularProgress(),
-                      )
-                    : const Icon(Icons.check),
-                child: Text(_submitting ? '同步中' : '儲存記錄'),
+              // Disabled until the required amount and item are filled in
+              // with a valid amount, so an empty form can't look savable.
+              ListenableBuilder(
+                listenable: Listenable.merge([_amount, _item]),
+                builder: (context, _) => FButton(
+                  size: FButtonSizeVariant.lg,
+                  onPress:
+                      _submitting ||
+                          !store.canWrite ||
+                          validateMoneyInput(_amount.text) != null ||
+                          _item.text.trim().isEmpty
+                      ? null
+                      : _save,
+                  prefix: _submitting
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: FCircularProgress(),
+                        )
+                      : const Icon(Icons.check),
+                  child: Text(_submitting ? '同步中' : '儲存記錄'),
+                ),
               ),
             ],
           ),

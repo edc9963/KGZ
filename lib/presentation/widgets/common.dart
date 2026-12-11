@@ -45,6 +45,86 @@ String dateText(DateTime date) => DateFormat('yyyy/MM/dd').format(date);
 int parseMoney(String text) =>
     ((double.tryParse(text.replaceAll(',', '')) ?? 0) * 100).round();
 
+/// Largest amount a money field accepts: 12 integer digits
+/// (NT\$999,999,999,999.99), far beyond any real record but well inside
+/// the integer minor units the ledger stores.
+const maxMoneyIntegerDigits = 12;
+
+/// Validates an amount typed into a [MoneyField]: required, at most two
+/// decimals, at most [maxMoneyIntegerDigits] integer digits and — unless
+/// [allowZero]/[allowNegative] — greater than zero. Returns the message to
+/// show, or null when the amount is fine.
+String? validateMoneyInput(
+  String? text, {
+  bool required = true,
+  bool allowZero = false,
+  bool allowNegative = false,
+}) {
+  final raw = (text ?? '').replaceAll(',', '').trim();
+  if (raw.isEmpty) return required ? '請輸入金額' : null;
+  final match = RegExp(r'^(-?)(\d*)(?:\.(\d*))?$').firstMatch(raw);
+  if (match == null || '${match[2]}${match[3] ?? ''}'.isEmpty) {
+    return '請輸入有效的金額';
+  }
+  if ((match[3] ?? '').length > 2) return '金額最多兩位小數';
+  final integer = match[2]!.replaceFirst(RegExp(r'^0+(?=\d)'), '');
+  if (integer.length > maxMoneyIntegerDigits) return '金額過大';
+  final minor = parseMoney(raw);
+  if (minor < 0 && !allowNegative) return '金額不可為負數';
+  if (minor == 0 && !allowZero) return '金額需大於 0';
+  return null;
+}
+
+/// Groups the integer part with thousands separators while typing and
+/// refuses edits that would make an invalid amount (a second '.', a '-'
+/// that isn't leading, a third decimal or more than
+/// [maxMoneyIntegerDigits] integer digits). The caret keeps its place
+/// relative to the digits around it.
+class MoneyInputFormatter extends TextInputFormatter {
+  const MoneyInputFormatter({this.allowNegative = true});
+
+  final bool allowNegative;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final raw = newValue.text.replaceAll(',', '');
+    if (raw.isEmpty) return newValue.copyWith(text: '');
+    final match = RegExp(
+      allowNegative ? r'^(-?)(\d*)(\.\d{0,2})?$' : r'^()(\d*)(\.\d{0,2})?$',
+    ).firstMatch(raw);
+    if (match == null) return oldValue;
+    final sign = match[1]!;
+    final integer = match[2]!;
+    final fraction = match[3] ?? '';
+    if (integer.length > maxMoneyIntegerDigits) return oldValue;
+    final grouped = integer.replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (_) => ',',
+    );
+    final text = '$sign$grouped$fraction';
+    // Count the non-comma characters before the caret, then find the same
+    // spot in the regrouped text.
+    final caret = newValue.selection.baseOffset.clamp(0, newValue.text.length);
+    final significant = newValue.text
+        .substring(0, caret)
+        .replaceAll(',', '')
+        .length;
+    var offset = 0;
+    var seen = 0;
+    while (offset < text.length && seen < significant) {
+      if (text[offset] != ',') seen += 1;
+      offset += 1;
+    }
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: offset),
+    );
+  }
+}
+
 double parseQuantity(String text) =>
     double.tryParse(text.replaceAll(',', '')) ?? 0;
 
@@ -961,10 +1041,20 @@ class MoneyField extends StatelessWidget {
     this.keyboardType,
     this.inputFormatters,
     this.textInputAction,
+    this.allowNegative = true,
+    this.autovalidateMode = AutovalidateMode.disabled,
     super.key,
   });
 
   final TextEditingController controller;
+
+  /// Whether a leading '-' may be typed (balance corrections need it;
+  /// expense and income amounts don't).
+  final bool allowNegative;
+
+  /// Pass [AutovalidateMode.onUserInteraction] to show [validator]'s message
+  /// while typing instead of only on save.
+  final AutovalidateMode autovalidateMode;
   final Widget? label;
   final Widget? description;
   final String? hint;
@@ -1074,9 +1164,16 @@ class MoneyField extends StatelessWidget {
                   signed: true,
                 )
           : null,
-      inputFormatters: typing ? [_amountCharacters, ...?inputFormatters] : null,
+      inputFormatters: typing
+          ? [
+              _amountCharacters,
+              MoneyInputFormatter(allowNegative: allowNegative),
+              ...?inputFormatters,
+            ]
+          : null,
       textInputAction: typing ? textInputAction : null,
       validator: validator ?? (_) => null,
+      autovalidateMode: autovalidateMode,
       onTap: typing || readOnly ? null : () => _openCalculator(context),
       prefixBuilder: prefixText == null ? null : fieldPrefixText(prefixText!),
       suffixBuilder: trailing.isEmpty
