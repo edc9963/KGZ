@@ -540,6 +540,10 @@ class AppStore extends ChangeNotifier {
       ledger.investmentTrend(months: months);
   int get totalAssetsMinor => ledger.totalAssetsMinor;
   int get netWorthMinor => ledger.netWorthMinor;
+  int expenseTotalDefaultMinor({DateTime? from, DateTime? until}) =>
+      ledger.expenseTotalDefaultMinor(from: from, until: until);
+  int incomeTotalDefaultMinor({DateTime? from, DateTime? until}) =>
+      ledger.incomeTotalDefaultMinor(from: from, until: until);
   NetWorthBreakdown get netWorthBreakdown => ledger.netWorthBreakdown;
   List<ReminderItem> get reminders => ledger.reminders;
 

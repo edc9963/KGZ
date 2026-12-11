@@ -920,21 +920,54 @@ class LedgerQueries {
   // ---------------------------------------------------------------------
 
   int get currentMonthExpenseMinor {
+    final (from, until) = _currentMonthRange();
+    return expenseTotalMinor(from: from, until: until);
+  }
+
+  (DateTime, DateTime) _currentMonthRange() {
     final now = DateTime.now();
+    return (DateTime(now.year, now.month), DateTime(now.year, now.month + 1));
+  }
+
+  static bool _inRange(DateTime date, DateTime? from, DateTime? until) =>
+      (from == null || !date.isBefore(from)) &&
+      (until == null || date.isBefore(until));
+
+  /// Spending (expenses in spending categories plus the user's own share of
+  /// 代訂 orders) dated in [from, until); either end may be open. The
+  /// 帳務 page's summary uses this with its selected period, 總覽 with the
+  /// current month.
+  int expenseTotalMinor({DateTime? from, DateTime? until}) {
     final expenses = _data.expenses
         .where(
           (item) =>
-              item.date.year == now.year &&
-              item.date.month == now.month &&
+              _inRange(item.date, from, until) &&
               isSpendingCategory(item.category),
         )
         .fold(0, (sum, item) => sum + item.amountMinor);
     final orders = _data.orders
-        .where(
-          (item) => item.date.year == now.year && item.date.month == now.month,
-        )
+        .where((item) => _inRange(item.date, from, until))
         .fold(0, (sum, item) => sum + item.selfExpenseMinor);
     return expenses + orders;
+  }
+
+  int expenseTotalDefaultMinor({DateTime? from, DateTime? until}) =>
+      convertToDefault(expenseTotalMinor(from: from, until: until), 'TWD') ??
+      0;
+
+  /// Income dated in [from, until), converted to the default currency.
+  int incomeTotalDefaultMinor({DateTime? from, DateTime? until}) {
+    var total = 0;
+    for (final income in _data.incomes.where(
+      (item) => _inRange(item.date, from, until),
+    )) {
+      final currency =
+          accountById(income.accountId)?.currency ??
+          _data.settings.defaultCurrency;
+      final converted = convertToDefault(income.amountMinor, currency);
+      if (converted != null) total += converted;
+    }
+    return total;
   }
 
   int get currentMonthCollectionResultMinor {
@@ -973,18 +1006,8 @@ class LedgerQueries {
       convertToDefault(currentMonthExpenseMinor, 'TWD') ?? 0;
 
   int get currentMonthIncomeDefaultMinor {
-    final now = DateTime.now();
-    var total = 0;
-    for (final income in _data.incomes.where(
-      (item) => item.date.year == now.year && item.date.month == now.month,
-    )) {
-      final currency =
-          accountById(income.accountId)?.currency ??
-          _data.settings.defaultCurrency;
-      final converted = convertToDefault(income.amountMinor, currency);
-      if (converted != null) total += converted;
-    }
-    return total;
+    final (from, until) = _currentMonthRange();
+    return incomeTotalDefaultMinor(from: from, until: until);
   }
 
   int get currentMonthBalanceDefaultMinor =>

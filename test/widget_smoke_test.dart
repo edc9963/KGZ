@@ -2159,6 +2159,90 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('上月 filter moves the summary and chart with the list', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final now = DateTime.now();
+    final lastMonth = DateTime(now.year, now.month - 1, 10);
+    Expense expense(String id, String item, DateTime date, int amount) =>
+        Expense(
+          id: id,
+          userId: 'user',
+          date: date,
+          amountMinor: amount,
+          paymentMethod: PaymentMethod.cash,
+          item: item,
+          category: '餐飲',
+          accountId: systemCashAccountId,
+          merchant: '',
+          note: '',
+          isNecessary: true,
+        );
+    final store = await _makeStore(
+      auth: _WidgetAuth()..signedIn = true,
+      finance: _WidgetFinance(
+        data: AppData(
+          accounts: [
+            Account(
+              id: systemCashAccountId,
+              userId: 'user',
+              name: '現金',
+              institution: '',
+              type: '現金',
+              currency: 'TWD',
+              openingBalanceMinor: 0,
+              isActive: true,
+              note: '',
+              createdAt: DateTime(2026, 1, 1),
+              updatedAt: DateTime(2026, 1, 1),
+            ),
+          ],
+          expenses: [
+            expense('this', '本月午餐', now, 12300),
+            expense('last', '上月晚餐', lastMonth, 45600),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appStoreProvider.overrideWith((ref) => store)],
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          builder: kgzForuiBuilder,
+          home: const Scaffold(
+            body: SingleChildScrollView(child: ExpensesPage()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('本月支出'), findsOneWidget);
+    expect(find.text('本月午餐'), findsOneWidget);
+    expect(find.text('上月晚餐'), findsNothing);
+
+    await tester.tap(find.widgetWithText(FButton, '篩選'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('上月').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FButton, '完成'));
+    await tester.pumpAndSettle();
+
+    // List, summary cards and chart all describe last month now.
+    expect(find.text('上月晚餐'), findsOneWidget);
+    expect(find.text('本月午餐'), findsNothing);
+    expect(find.text('上月支出'), findsOneWidget);
+    expect(find.text('上月結餘'), findsOneWidget);
+    expect(find.text('上月支出分類'), findsOneWidget);
+    expect(find.text('本月支出'), findsNothing);
+    expect(find.text(r'NT$456'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('income editor saves into the selected account', (tester) async {
     final auth = _WidgetAuth()..signedIn = true;
     final now = DateTime(2026, 8, 7);

@@ -97,22 +97,22 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
     final categories = {'全部', ...directionRecords.map((item) => item.category)};
     if (!categories.contains(_category)) _category = '全部';
     final query = _search.text.trim().toLowerCase();
-    final now = DateTime.now();
-    final monthStart = DateTime(now.year, now.month);
-    final previousStart = DateTime(now.year, now.month - 1);
-    final threeMonthStart = DateTime(now.year, now.month - 2);
+    // One period for the list, the summary cards and the category chart,
+    // so 上月 never shows last month's records under this month's totals.
+    final (periodFrom, periodUntil) = _periodRange(_dateFilter);
+    final periodLabel = _dateFilterLabel(_dateFilter);
+    final periodIncome = store.incomeTotalDefaultMinor(
+      from: periodFrom,
+      until: periodUntil,
+    );
+    final periodExpense = store.expenseTotalDefaultMinor(
+      from: periodFrom,
+      until: periodUntil,
+    );
+    final periodBalance = periodIncome - periodExpense;
     final filtered = directionRecords
         .where((item) => _category == '全部' || item.category == _category)
-        .where(
-          (item) => switch (_dateFilter) {
-            _DateFilter.month => !item.date.isBefore(monthStart),
-            _DateFilter.previousMonth =>
-              !item.date.isBefore(previousStart) &&
-                  item.date.isBefore(monthStart),
-            _DateFilter.threeMonths => !item.date.isBefore(threeMonthStart),
-            _DateFilter.all => true,
-          },
-        )
+        .where((item) => _inPeriod(item.date, periodFrom, periodUntil))
         .where(
           (item) => _accountFilter == null || item.accountId == _accountFilter,
         )
@@ -151,14 +151,14 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
         ),
         const SizedBox(height: AppGap.md),
         HeroMetricCard(
-          label: '本月結餘',
+          label: '$periodLabel結餘',
           value: moneyText(
-            store.currentMonthBalanceDefaultMinor,
+            periodBalance,
             currency: store.data.settings.defaultCurrency,
             mask: mask,
           ),
           compactValue: compactMoneyText(
-            store.currentMonthBalanceDefaultMinor,
+            periodBalance,
             currency: store.data.settings.defaultCurrency,
             mask: mask,
           ),
@@ -171,14 +171,14 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
             spacing: 12,
             children: [
               SummaryCard(
-                label: '本月支出',
+                label: '$periodLabel支出',
                 value: moneyText(
-                  store.currentMonthExpenseDefaultMinor,
+                  periodExpense,
                   currency: store.data.settings.defaultCurrency,
                   mask: mask,
                 ),
                 compactValue: compactMoneyText(
-                  store.currentMonthExpenseDefaultMinor,
+                  periodExpense,
                   currency: store.data.settings.defaultCurrency,
                   mask: mask,
                 ),
@@ -186,14 +186,14 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 tone: context.colors.expense,
               ),
               SummaryCard(
-                label: '本月收入',
+                label: '$periodLabel收入',
                 value: moneyText(
-                  store.currentMonthIncomeDefaultMinor,
+                  periodIncome,
                   currency: store.data.settings.defaultCurrency,
                   mask: mask,
                 ),
                 compactValue: compactMoneyText(
-                  store.currentMonthIncomeDefaultMinor,
+                  periodIncome,
                   currency: store.data.settings.defaultCurrency,
                   mask: mask,
                 ),
@@ -348,6 +348,26 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       (_category == '全部' ? 0 : 1) +
       (_accountFilter == null ? 0 : 1) +
       (_paymentFilter == null ? 0 : 1);
+
+  /// [from, until) of a period filter; null ends are open (全部日期).
+  static (DateTime?, DateTime?) _periodRange(_DateFilter filter) {
+    final now = DateTime.now();
+    final monthStart = DateTime(now.year, now.month);
+    final nextMonth = DateTime(now.year, now.month + 1);
+    return switch (filter) {
+      _DateFilter.month => (monthStart, nextMonth),
+      _DateFilter.previousMonth => (
+        DateTime(now.year, now.month - 1),
+        monthStart,
+      ),
+      _DateFilter.threeMonths => (DateTime(now.year, now.month - 2), nextMonth),
+      _DateFilter.all => (null, null),
+    };
+  }
+
+  static bool _inPeriod(DateTime date, DateTime? from, DateTime? until) =>
+      (from == null || !date.isBefore(from)) &&
+      (until == null || date.isBefore(until));
 
   static String _dateFilterLabel(_DateFilter filter) => switch (filter) {
     _DateFilter.month => '本月',
@@ -654,10 +674,10 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   }
 
   Widget _expenseCategoryChart(AppStore store) {
-    final now = DateTime.now();
+    final (from, until) = _periodRange(_dateFilter);
     final grouped = <String, int>{};
     for (final expense in store.data.expenses.where(
-      (item) => item.date.year == now.year && item.date.month == now.month,
+      (item) => _inPeriod(item.date, from, until),
     )) {
       grouped.update(
         expense.category,
@@ -666,7 +686,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       );
     }
     for (final order in store.data.orders.where(
-      (item) => item.date.year == now.year && item.date.month == now.month,
+      (item) => _inPeriod(item.date, from, until),
     )) {
       if (order.selfExpenseMinor > 0) {
         grouped.update(
@@ -688,7 +708,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
               children: [
                 Expanded(
                   child: Text(
-                    '本月支出分類',
+                    '${_dateFilterLabel(_dateFilter)}支出分類',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -704,18 +724,18 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
             ),
             const SizedBox(height: AppGap.lg),
             if (total == 0)
-              const SizedBox(
+              SizedBox(
                 height: 240,
                 child: EmptyState(
                   icon: Icons.donut_large_outlined,
-                  title: '尚無本月支出',
+                  title: '尚無${_dateFilterLabel(_dateFilter)}支出',
                   message: '新增支出後會顯示分類比例。',
                 ),
               )
             else ...[
               Semantics(
                 label:
-                    '本月支出分類：${slices.map((e) => '${e.label} ${e.amountMinor}').join('，')}',
+                    '${_dateFilterLabel(_dateFilter)}支出分類：${slices.map((e) => '${e.label} ${e.amountMinor}').join('，')}',
                 child: SizedBox(
                   height: 210,
                   child: PieChart(
