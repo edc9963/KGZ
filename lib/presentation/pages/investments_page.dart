@@ -66,7 +66,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text('只會接管商品名稱與收盤價，不會更動庫存數量、成本或交易紀錄。'),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppGap.md),
                 Flexible(
                   child: ListView(
                     shrinkWrap: true,
@@ -183,7 +183,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
             ],
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppGap.xl),
         HeroMetricCard(
           label: '投資現值',
           value: pricedHoldingCount == 0 && unpricedHoldingCount > 0
@@ -199,12 +199,12 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                   mask: store.data.settings.maskBalances,
                 ),
           icon: Icons.trending_up,
-          tone: context.colors.asset,
+          tone: context.colors.assetFigure,
           caption: unpricedHoldingCount == 0
               ? null
               : '$unpricedHoldingCount 項持倉尚待補目前價格',
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppGap.md),
         SecondaryMetrics(
           child: ResponsiveGrid(
             children: [
@@ -222,7 +222,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: AppGap.lg),
         // Holdings come first; the charts follow and start collapsed on
         // phones, where a pie chart alone used to fill most of the screen.
         KgzTabBar<int>(
@@ -230,7 +230,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
           selected: _tab,
           onSelected: (value) => setState(() => _tab = value),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppGap.md),
         switch (_tab) {
           1 => _TransactionsList(
             onEdit: (item) => _showTransactionDialog(context, item),
@@ -243,7 +243,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
             onAdjust: (id) => _showAdjustmentDialog(context, id),
           ),
         },
-        const SizedBox(height: 18),
+        const SizedBox(height: AppGap.lg),
         if (pricedHoldingCount == 0)
           const InvestmentCharts(key: ValueKey('investment-charts'))
         else
@@ -348,7 +348,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                         }
                       }),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppGap.lg),
                     KgzTabBar<bool>(
                       tabs: const [
                         (true, '新增商品', Icons.add_chart),
@@ -368,7 +368,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                         });
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppGap.lg),
                     if (createProduct) ...[
                       Row(
                         children: [
@@ -392,7 +392,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                               },
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: AppGap.md),
                           Expanded(
                             flex: 2,
                             child: FTextField(
@@ -406,7 +406,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppGap.md),
                       Row(
                         children: [
                           Expanded(
@@ -420,7 +420,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                                   setState(() => productType = value!),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: AppGap.md),
                           Expanded(
                             child: KgzSelect<String>(
                               value: currency,
@@ -434,7 +434,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppGap.sm),
                       Text(
                         selectedMarketInstrument == null
                             ? symbol.text.trim().length >= 2 &&
@@ -464,7 +464,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                           loadExistingProduct(value);
                         }),
                       ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     KgzValueField(
                       label: mode == _HoldingCreationMode.snapshot
                           ? '盤點日期'
@@ -482,7 +482,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                         if (value != null) setState(() => date = value);
                       },
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     Row(
                       children: [
                         Expanded(
@@ -498,7 +498,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppGap.md),
                         Expanded(
                           child: MoneyField(
                             key: const ValueKey('holding-unit-cost'),
@@ -514,7 +514,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                       ],
                     ),
                     if (mode == _HoldingCreationMode.purchase) ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppGap.md),
                       KgzSelect<String>(
                         key: const ValueKey('holding-debit-account'),
                         value:
@@ -550,7 +550,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                                 onChanged: (_) => setState(() {}),
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: AppGap.md),
                             Expanded(
                               child: MoneyField(
                                 key: const ValueKey('holding-tax'),
@@ -561,7 +561,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                             ),
                           ],
                         ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppGap.sm),
                       Text(
                         '預計扣款 ${moneyText(totalMinor, currency: currency)}',
                         key: const ValueKey('holding-total'),
@@ -569,7 +569,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                     ] else if (isUpdating) ...[
-                      const SizedBox(height: 10),
+                      const SizedBox(height: AppGap.md),
                       Text(
                         '這會以所選日期校正持倉，且不影響任何現金帳戶。',
                         style: TextStyle(color: context.colors.textMuted),
@@ -723,7 +723,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                         },
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppGap.md),
                     Expanded(
                       flex: 2,
                       child: FTextField(
@@ -736,7 +736,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppGap.md),
                 Row(
                   children: [
                     Expanded(
@@ -753,7 +753,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                         onChanged: (value) => setState(() => type = value!),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppGap.md),
                     Expanded(
                       child: KgzSelect<String>(
                         value: currency,
@@ -769,7 +769,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppGap.md),
                 MoneyField(
                   controller: price,
                   readOnly:
@@ -779,7 +779,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                               existing!.symbol.trim().toUpperCase()),
                   label: Text('目前價格'),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppGap.md),
                 FTextField(
                   control: FTextFieldControl.managed(controller: note),
                   label: Text('備註'),
@@ -914,7 +914,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                           .toList(),
                       onChanged: (value) => setState(() => productId = value),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     KgzSelect<InvestmentTransactionType>(
                       value: type,
                       label: Text('交易類型'),
@@ -923,7 +923,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                           .toList(),
                       onChanged: (value) => setState(() => type = value!),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     KgzValueField(
                       label: '交易日期',
                       value: dateText(date),
@@ -939,7 +939,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                         if (value != null) setState(() => date = value);
                       },
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     Row(
                       children: [
                         Expanded(
@@ -954,7 +954,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppGap.md),
                         Expanded(
                           child: MoneyField(
                             controller: price,
@@ -963,7 +963,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppGap.sm),
                     FAccordion(
                       children: [
                         FAccordionItem(
@@ -979,7 +979,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                                       label: Text('手續費'),
                                     ),
                                   ),
-                                  const SizedBox(width: 12),
+                                  const SizedBox(width: AppGap.md),
                                   Expanded(
                                     child: MoneyField(
                                       controller: tax,
@@ -988,14 +988,14 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: AppGap.md),
                             ],
                           ),
                         ),
                       ],
                     ),
                     if (needsDebit || needsCredit) ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppGap.md),
                       KgzSelect<String>(
                         value:
                             store.activeAssetAccounts.any(
@@ -1016,7 +1016,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                         }),
                       ),
                     ],
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     FTextField(
                       control: FTextFieldControl.managed(controller: note),
                       label: Text('備註'),
@@ -1116,7 +1116,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                         : (holding.averageCostMinor / 100).toString();
                   },
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppGap.md),
                 Row(
                   children: [
                     Expanded(
@@ -1130,7 +1130,7 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppGap.md),
                     Expanded(
                       child: MoneyField(
                         controller: cost,
@@ -1139,12 +1139,12 @@ class _InvestmentsPageState extends ConsumerState<InvestmentsPage> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppGap.md),
                 FTextField(
                   control: FTextFieldControl.managed(controller: reason),
                   label: Text('調整原因'),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppGap.md),
                 Text(
                   '盤點調整不產生帳戶扣入款，後續交易將以校正後庫存繼續計算。',
                   style: TextStyle(color: context.colors.textMuted),
@@ -1218,7 +1218,7 @@ class _HoldingsList extends ConsumerWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: products.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      separatorBuilder: (_, __) => const SizedBox(height: AppGap.md),
       itemBuilder: (context, index) {
         final product = products[index];
         final holding = store.holdings[product.id]!;
@@ -1235,7 +1235,7 @@ class _HoldingsList extends ConsumerWidget {
                     : product.symbol.characters.take(2).toString(),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppGap.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1296,7 +1296,7 @@ class _HoldingsList extends ConsumerWidget {
                   child: Column(
                     children: [
                       identity,
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppGap.md),
                       Row(
                         children: [
                           const SizedBox(width: 52),
@@ -1313,7 +1313,7 @@ class _HoldingsList extends ConsumerWidget {
                 child: Row(
                   children: [
                     Expanded(child: identity),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: AppGap.lg),
                     valuation,
                     action,
                   ],
@@ -1542,7 +1542,7 @@ class _ChartsSection extends StatelessWidget {
             child: Row(
               children: [
                 Icon(Icons.insights_outlined, color: context.colors.accent),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppGap.md),
                 const Expanded(
                   child: Text(
                     '投資分析',
@@ -1553,7 +1553,7 @@ class _ChartsSection extends StatelessWidget {
                   expanded ? '收合' : '配置・損益・走勢',
                   style: TextStyle(
                     color: context.colors.textMuted,
-                    fontSize: 12.5,
+                    fontSize: AppFontSize.small,
                   ),
                 ),
                 Icon(
@@ -1566,7 +1566,7 @@ class _ChartsSection extends StatelessWidget {
         ),
       ),
       if (expanded) ...[
-        const SizedBox(height: 12),
+        const SizedBox(height: AppGap.md),
         const InvestmentCharts(key: ValueKey('investment-charts')),
       ],
     ],

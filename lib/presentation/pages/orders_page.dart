@@ -121,7 +121,7 @@ class OrdersPage extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: AppGap.xxl),
         HeroMetricCard(
           label: '代墊應收款',
           value: moneyText(
@@ -134,7 +134,7 @@ class OrdersPage extends ConsumerWidget {
           ),
           icon: Icons.handshake_outlined,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppGap.md),
         SecondaryMetrics(
           child: ResponsiveGrid(
             children: [
@@ -153,7 +153,7 @@ class OrdersPage extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: AppGap.lg),
         if (orders.isEmpty)
           EmptyState(
             icon: Icons.groups_outlined,
@@ -182,16 +182,35 @@ class OrdersPage extends ConsumerWidget {
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: context.colors.accentPale,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
                           ),
-                          child: Text(
-                            '${order.participants.length}',
-                            style: TextStyle(
-                              color: context.colors.accentPaleText,
+                          // Head count, with an icon so the bare number
+                          // isn't mistaken for an order number.
+                          child: Semantics(
+                            label: '${order.participants.length} 人',
+                            excludeSemantics: true,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.people_alt_outlined,
+                                  size: 14,
+                                  color: context.colors.accentPaleText,
+                                ),
+                                Text(
+                                  '${order.participants.length}',
+                                  style: TextStyle(
+                                    fontSize: AppFontSize.caption,
+                                    height: 1.1,
+                                    fontWeight: FontWeight.w700,
+                                    color: context.colors.accentPaleText,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppGap.md),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -201,12 +220,12 @@ class OrdersPage extends ConsumerWidget {
                                 style: Theme.of(context).textTheme.titleMedium
                                     ?.copyWith(fontWeight: FontWeight.w900),
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: AppGap.xs),
                               Text(
                                 '${dateText(order.date)}・${order.platform}・'
                                 '${store.cardById(order.cardId)?.name ?? '信用卡'}',
                                 style: TextStyle(
-                                  fontSize: 11.5,
+                                  fontSize: AppFontSize.caption,
                                   color: context.colors.textMuted,
                                 ),
                               ),
@@ -223,10 +242,35 @@ class OrdersPage extends ConsumerWidget {
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
-                            Text(
-                              '未收 ${moneyText(order.outstandingMinor)}',
-                              style: TextStyle(color: context.colors.warn),
-                            ),
+                            // Only an actual balance due gets the warning
+                            // hue; a settled order read "未收 NT\$0" in
+                            // orange, which looked like a problem.
+                            if (order.outstandingMinor > 0)
+                              Text(
+                                '未收 ${moneyText(order.outstandingMinor)}',
+                                style: TextStyle(
+                                  color: context.colors.warn,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              )
+                            else
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.check_circle_outline,
+                                    size: 14,
+                                    color: context.colors.income,
+                                  ),
+                                  const SizedBox(width: AppGap.xs),
+                                  Text(
+                                    '已收齊',
+                                    style: TextStyle(
+                                      color: context.colors.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
                           ],
                         ),
                         KgzPopoverMenu<String>(
@@ -338,12 +382,12 @@ class OrdersPage extends ConsumerWidget {
                         .toList(),
                     onChanged: (value) => setState(() => accountId = value),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppGap.md),
                   FTextField(
                     control: FTextFieldControl.managed(controller: bankQr),
                     label: Text('銀行轉帳 QR 內容'),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppGap.md),
                   FTextField(
                     control: FTextFieldControl.managed(controller: bankInfo),
                     label: Text('銀行帳號與備註資訊'),
@@ -766,28 +810,28 @@ class OrdersPage extends ConsumerWidget {
                             ),
                             child: Text(
                               '${index + 1}',
-                              style: const TextStyle(fontSize: 12),
+                              style: const TextStyle(fontSize: AppFontSize.caption),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppGap.sm),
                         Text(const ['訂單資訊', '人員與分攤'][index]),
                         if (index < 1) ...[
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppGap.sm),
                           const Expanded(child: FDivider()),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppGap.sm),
                         ],
                       ],
                     ],
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: AppGap.lg),
                   if (error != null) ...[
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: context.colors.expensePale,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -796,7 +840,7 @@ class OrdersPage extends ConsumerWidget {
                             Icons.error_outline,
                             color: context.colors.expense,
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: AppGap.md),
                           Expanded(
                             child: Text(
                               error!,
@@ -809,7 +853,7 @@ class OrdersPage extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                   ],
                   // Step 1 keeps every field on the same two-column grid;
                   // the optional fees sit behind 「其他費用」 so the form only
@@ -825,7 +869,7 @@ class OrdersPage extends ConsumerWidget {
                             label: Text('代訂名稱'),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppGap.md),
                         Expanded(
                           child: FTextField(
                             control: FTextFieldControl.managed(
@@ -836,7 +880,7 @@ class OrdersPage extends ConsumerWidget {
                         ),
                       ],
                     ),
-                  if (editorStep == 0) const SizedBox(height: 12),
+                  if (editorStep == 0) const SizedBox(height: AppGap.md),
                   if (editorStep == 0)
                     Row(
                       children: [
@@ -857,7 +901,7 @@ class OrdersPage extends ConsumerWidget {
                             },
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppGap.md),
                         Expanded(
                           child: KgzSelect<String>(
                             value:
@@ -879,7 +923,7 @@ class OrdersPage extends ConsumerWidget {
                         ),
                       ],
                     ),
-                  if (editorStep == 0) const SizedBox(height: 12),
+                  if (editorStep == 0) const SizedBox(height: AppGap.md),
                   if (editorStep == 0)
                     Builder(
                       builder: (context) {
@@ -922,7 +966,7 @@ class OrdersPage extends ConsumerWidget {
                         );
                       },
                     ),
-                  if (editorStep == 0) const SizedBox(height: 12),
+                  if (editorStep == 0) const SizedBox(height: AppGap.md),
                   if (editorStep == 0)
                     FTextField(
                       control: FTextFieldControl.managed(
@@ -955,7 +999,7 @@ class OrdersPage extends ConsumerWidget {
                                 '明細計算：${moneyText(calculated)}'
                                 '${matches ? '（金額一致）' : ''}',
                                 style: TextStyle(
-                                  fontSize: 12.5,
+                                  fontSize: AppFontSize.small,
                                   color: matches
                                       ? context.colors.income
                                       : context.colors.textMuted,
@@ -997,7 +1041,7 @@ class OrdersPage extends ConsumerWidget {
                         return Container(
                           decoration: BoxDecoration(
                             border: Border.all(color: context.colors.border),
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1020,7 +1064,7 @@ class OrdersPage extends ConsumerWidget {
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
-                                      const SizedBox(width: 10),
+                                      const SizedBox(width: AppGap.md),
                                       Expanded(
                                         child: Text(
                                           summary.isEmpty
@@ -1029,7 +1073,7 @@ class OrdersPage extends ConsumerWidget {
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
-                                            fontSize: 12.5,
+                                            fontSize: AppFontSize.small,
                                             color: context.colors.textMuted,
                                           ),
                                         ),
@@ -1059,7 +1103,7 @@ class OrdersPage extends ConsumerWidget {
                                         index < fees.length;
                                         index++
                                       ) ...[
-                                        if (index > 0) const SizedBox(width: 8),
+                                        if (index > 0) const SizedBox(width: AppGap.sm),
                                         Expanded(
                                           child: FTextField(
                                             control: FTextFieldControl.managed(
@@ -1086,7 +1130,7 @@ class OrdersPage extends ConsumerWidget {
                         );
                       },
                     ),
-                  if (editorStep == 1) const SizedBox(height: 12),
+                  if (editorStep == 1) const SizedBox(height: AppGap.md),
                   if (editorStep == 1)
                     Builder(
                       builder: (context) {
@@ -1126,7 +1170,7 @@ class OrdersPage extends ConsumerWidget {
                         );
                       },
                     ),
-                  if (editorStep == 1) const SizedBox(height: 18),
+                  if (editorStep == 1) const SizedBox(height: AppGap.lg),
                   if (editorStep == 1)
                     _UniformFeeAdjuster(
                       peopleFees: [
@@ -1138,7 +1182,7 @@ class OrdersPage extends ConsumerWidget {
                       onDelta: (delta) =>
                           setState(() => adjustAllCollectionFees(delta)),
                     ),
-                  if (editorStep == 1) const SizedBox(height: 10),
+                  if (editorStep == 1) const SizedBox(height: AppGap.md),
                   if (editorStep == 1)
                     Text(
                       '參與人員與品項',
@@ -1270,7 +1314,7 @@ class OrdersPage extends ConsumerWidget {
                               );
                       },
                     ),
-                  if (editorStep == 1) const SizedBox(height: 12),
+                  if (editorStep == 1) const SizedBox(height: AppGap.md),
                   if (editorStep == 1)
                     FTextField(
                       control: FTextFieldControl.managed(controller: note),
@@ -2086,13 +2130,13 @@ class _UberEatsImportDialogState extends ConsumerState<_UberEatsImportDialog> {
     if (compact) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [first, const SizedBox(height: 8), second],
+        children: [first, const SizedBox(height: AppGap.sm), second],
       );
     }
     return Row(
       children: [
         Expanded(child: first),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppGap.sm),
         if (desktopSecondWidth == null)
           Expanded(child: second)
         else
@@ -2120,18 +2164,18 @@ class _UberEatsImportDialogState extends ConsumerState<_UberEatsImportDialog> {
             ),
           if (_imported == null) ...[
             const Text('請確認截圖順序，重疊品項會自動去除。'),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppGap.md),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: context.colors.subtle,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               child: const Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(Icons.privacy_tip_outlined, size: 20),
-                  SizedBox(width: 8),
+                  SizedBox(width: AppGap.sm),
                   Expanded(child: Text('截圖只在此裝置辨識，不會上傳或保存。')),
                 ],
               ),
@@ -2157,13 +2201,13 @@ class _UberEatsImportDialogState extends ConsumerState<_UberEatsImportDialog> {
               ],
             ),
             if (_loading) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppGap.sm),
               (_ocrProgress?.progress ?? 0) > 0
                   ? FDeterminateProgress(
                       value: _ocrProgress!.progress.clamp(0, 1).toDouble(),
                     )
                   : const FProgress(),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppGap.sm),
               Text(
                 _ocrProgress?.message ??
                     '首次使用需下載 OCR 模型；'
@@ -2175,7 +2219,7 @@ class _UberEatsImportDialogState extends ConsumerState<_UberEatsImportDialog> {
                   _ocrProgress!.engine,
                   style: TextStyle(
                     color: context.colors.textMuted,
-                    fontSize: 12,
+                    fontSize: AppFontSize.caption,
                   ),
                 ),
               if (_stalledSeconds >= 4)
@@ -2186,7 +2230,7 @@ class _UberEatsImportDialogState extends ConsumerState<_UberEatsImportDialog> {
                     '（已等待 $_stalledSeconds 秒）',
                     style: TextStyle(
                       color: context.colors.textMuted,
-                      fontSize: 12,
+                      fontSize: AppFontSize.caption,
                     ),
                   ),
                 ),
@@ -2203,7 +2247,7 @@ class _UberEatsImportDialogState extends ConsumerState<_UberEatsImportDialog> {
                         fit: StackFit.expand,
                         children: [
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
+                            borderRadius: BorderRadius.circular(AppRadius.xs),
                             child: Image.memory(
                               _images[i].bytes,
                               fit: BoxFit.cover,
@@ -2327,7 +2371,7 @@ class _UberEatsImportDialogState extends ConsumerState<_UberEatsImportDialog> {
                       const Text('查看原始截圖'),
                       DefaultTextStyle.merge(
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: AppFontSize.small,
                           color: context.colors.textMuted,
                         ),
                         child: const Text('低信心欄位請對照原圖修正'),
@@ -2342,9 +2386,9 @@ class _UberEatsImportDialogState extends ConsumerState<_UberEatsImportDialog> {
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           itemCount: _images.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 8),
+                          separatorBuilder: (_, __) => const SizedBox(width: AppGap.sm),
                           itemBuilder: (context, index) => ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                             child: Image.memory(
                               _images[index].bytes,
                               fit: BoxFit.contain,
@@ -2361,7 +2405,7 @@ class _UberEatsImportDialogState extends ConsumerState<_UberEatsImportDialog> {
               control: FTextFieldControl.managed(controller: _name),
               label: Text('代訂名稱'),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppGap.sm),
             _responsivePair(
               compact: compact,
               first: FTextField(
@@ -2380,7 +2424,7 @@ class _UberEatsImportDialogState extends ConsumerState<_UberEatsImportDialog> {
                 onChanged: (value) => setState(() => _cardId = value),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppGap.sm),
             FButton(
               variant: FButtonVariant.outline,
               mainAxisSize: MainAxisSize.min,
@@ -2407,17 +2451,17 @@ class _UberEatsImportDialogState extends ConsumerState<_UberEatsImportDialog> {
               child: Text('訂購日期 ${dateText(_date)}'),
             ),
             if (_imported!.warnings.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppGap.sm),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: context.colors.warnPale,
-                  borderRadius: BorderRadius.all(Radius.circular(12)),
+                  borderRadius: BorderRadius.all(Radius.circular(AppRadius.md)),
                 ),
                 child: Text('請確認：${_conciseImportWarning()}'),
               ),
             ],
-            const SizedBox(height: 8),
+            const SizedBox(height: AppGap.sm),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -2490,7 +2534,7 @@ class _UberEatsImportDialogState extends ConsumerState<_UberEatsImportDialog> {
                 );
               },
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppGap.sm),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -2521,7 +2565,7 @@ class _UberEatsImportDialogState extends ConsumerState<_UberEatsImportDialog> {
               onDelta: (delta) =>
                   setState(() => _adjustAllCollectionFees(delta)),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppGap.sm),
             if (_people.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 20),
@@ -2583,7 +2627,7 @@ class _UberEatsImportDialogState extends ConsumerState<_UberEatsImportDialog> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppGap.sm),
                       Builder(
                         builder: (context) {
                           final checkbox = SizedBox(
@@ -2671,9 +2715,9 @@ class _UberEatsImportDialogState extends ConsumerState<_UberEatsImportDialog> {
                                   first: checkbox,
                                   second: discount,
                                 ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: AppGap.sm),
                                 fee,
-                                const SizedBox(height: 8),
+                                const SizedBox(height: AppGap.sm),
                                 due,
                               ],
                             );
@@ -2681,11 +2725,11 @@ class _UberEatsImportDialogState extends ConsumerState<_UberEatsImportDialog> {
                           return Row(
                             children: [
                               checkbox,
-                              const SizedBox(width: 8),
+                              const SizedBox(width: AppGap.sm),
                               SizedBox(width: 170, child: discount),
-                              const SizedBox(width: 10),
+                              const SizedBox(width: AppGap.md),
                               Expanded(child: fee),
-                              const SizedBox(width: 10),
+                              const SizedBox(width: AppGap.md),
                               SizedBox(width: 145, child: due),
                             ],
                           );
@@ -2776,7 +2820,7 @@ class _UberEatsImportDialogState extends ConsumerState<_UberEatsImportDialog> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 for (var index = 0; index < actions.length; index++) ...[
-                  if (index > 0) const SizedBox(width: 8),
+                  if (index > 0) const SizedBox(width: AppGap.sm),
                   actions[index],
                 ],
               ],
@@ -2904,7 +2948,7 @@ class OrderDetailPage extends ConsumerWidget {
             ),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppGap.xl),
         ResponsiveGrid(
           children: [
             SummaryCard(
@@ -2969,7 +3013,7 @@ class OrderDetailPage extends ConsumerWidget {
             ),
           ],
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: AppGap.lg),
         KgzCard(
           child: Column(
             children: [
@@ -3054,7 +3098,7 @@ class _ParticipantRow extends ConsumerWidget {
           if (!person.isSelf &&
               (person.status == CollectionStatus.unpaid ||
                   person.status == CollectionStatus.pending)) ...[
-            const SizedBox(width: 10),
+            const SizedBox(width: AppGap.md),
             FButton(
               mainAxisSize: MainAxisSize.min,
               onPress: () async {
@@ -3169,7 +3213,7 @@ class _AllocationSettingsCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.colors.subtle,
         border: Border.all(color: scheme.outlineVariant),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3181,7 +3225,7 @@ class _AllocationSettingsCard extends StatelessWidget {
                 height: 36,
                 decoration: BoxDecoration(
                   color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Icon(
                   Icons.call_split_rounded,
@@ -3189,7 +3233,7 @@ class _AllocationSettingsCard extends StatelessWidget {
                   color: scheme.onPrimaryContainer,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppGap.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -3211,7 +3255,7 @@ class _AllocationSettingsCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppGap.lg),
           Row(
             children: [
               Text(
@@ -3221,7 +3265,7 @@ class _AllocationSettingsCard extends StatelessWidget {
                 ),
               ),
               if (!hasSelf) ...[
-                const SizedBox(width: 8),
+                const SizedBox(width: AppGap.sm),
                 Expanded(
                   child: Text(
                     '目前沒有本人參與者',
@@ -3234,7 +3278,7 @@ class _AllocationSettingsCard extends StatelessWidget {
               ],
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppGap.sm),
           LayoutBuilder(
             builder: (context, constraints) {
               final compact = constraints.maxWidth < 520;
@@ -3252,28 +3296,28 @@ class _AllocationSettingsCard extends StatelessWidget {
               );
               if (compact) {
                 return Column(
-                  children: [delivery, const SizedBox(height: 8), service],
+                  children: [delivery, const SizedBox(height: AppGap.sm), service],
                 );
               }
               return Row(
                 children: [
                   Expanded(child: delivery),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppGap.md),
                   Expanded(child: service),
                 ],
               );
             },
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppGap.lg),
           FDivider(),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppGap.lg),
           Text(
             '折扣分配',
             style: theme.textTheme.labelLarge?.copyWith(
               fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppGap.sm),
           LayoutBuilder(
             builder: (context, constraints) {
               final compact = constraints.maxWidth < 520;
@@ -3330,7 +3374,7 @@ class _SelfFeeSwitch extends StatelessWidget {
     decoration: BoxDecoration(
       color: Theme.of(context).colorScheme.surface,
       border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.md),
     ),
     child: Row(
       children: [
@@ -3372,7 +3416,7 @@ class _AllocationMetric extends StatelessWidget {
     padding: const EdgeInsets.all(10),
     decoration: BoxDecoration(
       color: Theme.of(context).colorScheme.surface,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppRadius.sm),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3385,7 +3429,7 @@ class _AllocationMetric extends StatelessWidget {
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: 3),
+        const SizedBox(height: AppGap.xs),
         Text(
           moneyText(valueMinor),
           maxLines: 1,
@@ -3414,7 +3458,7 @@ class _CollectionSummary extends StatelessWidget {
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: context.colors.subtle,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.md),
     ),
     child: Row(
       children: [
@@ -3424,7 +3468,7 @@ class _CollectionSummary extends StatelessWidget {
             value: moneyText(totalCollectionMinor),
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppGap.md),
         Expanded(
           child: _SummaryAmount(
             label: resultMinor >= 0 ? '預計多收' : '預計少收',
@@ -3451,7 +3495,7 @@ class _SummaryAmount extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(label, style: Theme.of(context).textTheme.labelMedium),
-      const SizedBox(height: 2),
+      const SizedBox(height: AppGap.xxs),
       Text(
         value,
         style: Theme.of(context).textTheme.titleLarge?.copyWith(
@@ -3476,7 +3520,7 @@ class _ReadOnlyAmount extends StatelessWidget {
     decoration: BoxDecoration(
       color: Theme.of(context).colorScheme.surfaceContainerLowest,
       border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.md),
     ),
     child: Row(
       children: [
@@ -3505,7 +3549,7 @@ class _UniformFeeAdjuster extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: context.colors.subtle,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
         children: [
@@ -3583,7 +3627,7 @@ class _FeeStepper extends StatelessWidget {
             border: Border.all(
               color: Theme.of(context).colorScheme.outlineVariant,
             ),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           child: Row(
             children: [
@@ -3633,7 +3677,7 @@ class _FeeStepper extends StatelessWidget {
           ),
         ),
       ),
-      const SizedBox(width: 6),
+      const SizedBox(width: AppGap.sm),
       if (fixed)
         FTooltip(
           tipBuilder: (context, _) => Text('已固定，點擊恢復自動'),
@@ -3676,7 +3720,7 @@ class _FeeRedistributionNotice extends StatelessWidget {
         color: balanced || differenceMinor < 0
             ? context.colors.subtle
             : context.colors.warnPale,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Wrap(
         spacing: 8,
@@ -3850,7 +3894,7 @@ class _ParticipantEditor extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       color: context.colors.subtle,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadius.md),
     ),
     child: Padding(
       padding: const EdgeInsets.all(12),
@@ -3898,7 +3942,7 @@ class _ParticipantEditor extends StatelessWidget {
                   )
                 : null,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppGap.sm),
           LayoutBuilder(
             builder: (context, constraints) {
               final discountControls = Row(
@@ -3928,7 +3972,7 @@ class _ParticipantEditor extends StatelessWidget {
                       })(!(draft.discountEligible == true)),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppGap.sm),
                   Expanded(
                     child: MoneyField(
                       controller: draft.discount,
@@ -3973,9 +4017,9 @@ class _ParticipantEditor extends StatelessWidget {
                 return Column(
                   children: [
                     discountControls,
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppGap.sm),
                     fee,
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppGap.sm),
                     due,
                   ],
                 );
@@ -3983,16 +4027,16 @@ class _ParticipantEditor extends StatelessWidget {
               return Row(
                 children: [
                   SizedBox(width: 250, child: discountControls),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppGap.md),
                   Expanded(child: fee),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppGap.md),
                   SizedBox(width: 145, child: due),
                 ],
               );
             },
           ),
           if (!draft.isSelf) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppGap.sm),
             KgzSelect<String>(
               // The value suffix forces this field to re-init (picking up
               // draft.collectionMethod as its initial value again) whenever
@@ -4027,7 +4071,7 @@ class _ParticipantEditor extends StatelessWidget {
               },
             ),
             if (draft.collectionMethod == collectionMethodBankTransfer) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppGap.sm),
               KgzSelect<String>(
                 // Same re-init trick as the method dropdown above, keyed to
                 // draft.collectionAccountId this time.
@@ -4088,12 +4132,12 @@ class _NameItemAmountRow extends StatelessWidget {
             Row(
               children: [
                 Expanded(child: nameField),
-                if (trailing != null) ...[const SizedBox(width: 4), trailing!],
+                if (trailing != null) ...[const SizedBox(width: AppGap.xs), trailing!],
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppGap.sm),
             itemField,
-            const SizedBox(height: 8),
+            const SizedBox(height: AppGap.sm),
             amountField,
           ],
         );
@@ -4101,9 +4145,9 @@ class _NameItemAmountRow extends StatelessWidget {
       return Row(
         children: [
           Expanded(child: nameField),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppGap.sm),
           Expanded(flex: 2, child: itemField),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppGap.sm),
           Expanded(child: amountField),
           if (trailing != null) trailing!,
         ],

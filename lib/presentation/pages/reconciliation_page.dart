@@ -89,7 +89,7 @@ class ReconciliationPage extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const PageHeader(title: '對帳'),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppGap.lg),
         HeroMetricCard(
           label: '待對帳項目',
           value: '${staleCount + uncheckedBills} 個',
@@ -101,7 +101,7 @@ class ReconciliationPage extends ConsumerWidget {
               ? context.colors.liability
               : null,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppGap.sm),
         SecondaryMetrics(
           child: ResponsiveGrid(
             minWidth: 210,
@@ -128,14 +128,14 @@ class ReconciliationPage extends ConsumerWidget {
                 value: history.isEmpty ? '尚未對帳' : dateText(history.first.date),
                 caption: '共 ${history.length} 筆紀錄',
                 icon: Icons.fact_check_outlined,
-                tone: context.colors.asset,
+                tone: context.colors.assetFigure,
               ),
             ],
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppGap.xl),
         const _SectionTitle(title: '帳戶餘額', subtitle: '輸入實際餘額，差額會補登為調整'),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppGap.md),
         if (accounts.isEmpty)
           const EmptyState(
             icon: Icons.account_balance_wallet_outlined,
@@ -160,9 +160,9 @@ class ReconciliationPage extends ConsumerWidget {
               ],
             ),
           ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppGap.xl),
         const _SectionTitle(title: '投資部位', subtitle: '輸入實際持有數量，差異會補登為快照'),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppGap.md),
         if (products.isEmpty)
           const EmptyState(
             icon: Icons.trending_up_outlined,
@@ -187,9 +187,9 @@ class ReconciliationPage extends ConsumerWidget {
               ],
             ),
           ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppGap.xl),
         const _SectionTitle(title: '帳單核對', subtitle: '依銀行或電信帳單核對'),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppGap.md),
         _BillsSection(
           store: store,
           bills: bills,
@@ -199,9 +199,9 @@ class ReconciliationPage extends ConsumerWidget {
           onReconcileTelecom: (payment) =>
               _showTelecomDialog(context, ref, payment),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppGap.xl),
         const _SectionTitle(title: '對帳紀錄', subtitle: '撤銷帳戶、電信或投資對帳會一併移除它補登的調整'),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppGap.md),
         if (history.isEmpty)
           const EmptyState(
             icon: Icons.fact_check_outlined,
@@ -322,12 +322,12 @@ class ReconciliationPage extends ConsumerWidget {
                         if (picked != null) setState(() => date = picked);
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppGap.lg),
                     _AmountLine(
                       label: '帳面持有',
                       value: '${_quantityText(book.quantityMicros)} 單位',
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppGap.sm),
                     _AmountLine(
                       label: '帳面平均成本',
                       value: moneyText(
@@ -335,7 +335,7 @@ class ReconciliationPage extends ConsumerWidget {
                         currency: product.currency,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     FTextField(
                       control: FTextFieldControl.managed(
                         controller: quantity,
@@ -347,14 +347,14 @@ class ReconciliationPage extends ConsumerWidget {
                         decimal: true,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     MoneyField(
                       controller: averageCost,
                       label: Text('實際平均成本（${product.currency}，選填）'),
                       description: Text('留空則沿用帳面平均成本'),
                       onChanged: (_) => setState(() => error = ''),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     if (quantityDiff != null)
                       _InvestmentDifferenceBanner(
                         quantityDiffMicros: quantityDiff,
@@ -364,7 +364,7 @@ class ReconciliationPage extends ConsumerWidget {
                         costChanged: costChanged,
                         currency: product.currency,
                       ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     FTextField(
                       control: FTextFieldControl.managed(controller: note),
                       label: Text('差異說明'),
@@ -466,9 +466,9 @@ class ReconciliationPage extends ConsumerWidget {
                       label: '系統明細合計',
                       value: moneyText(payment.amountMinor, currency: currency),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppGap.sm),
                     _AmountLine(label: '扣款帳戶', value: account?.name ?? '指定帳戶'),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     MoneyField(
                       controller: actual,
                       autofocus: true,
@@ -476,7 +476,7 @@ class ReconciliationPage extends ConsumerWidget {
                       description: Text('依電信公司寄來的帳單填寫'),
                       onChanged: (_) => setState(() => error = ''),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     if (difference != null)
                       _DifferenceBanner(
                         differenceMinor: difference,
@@ -484,7 +484,7 @@ class ReconciliationPage extends ConsumerWidget {
                         zeroText: '帳單與明細相符',
                         nonZeroText: '差額會調整扣款帳戶的餘額',
                       ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     FTextField(
                       control: FTextFieldControl.managed(controller: note),
                       label: Text('差異說明'),
@@ -583,19 +583,19 @@ class ReconciliationPage extends ConsumerWidget {
                         if (picked != null) setState(() => date = picked);
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppGap.lg),
                     _AmountLine(
                       label: '帳面餘額',
                       value: moneyText(book, currency: account.currency),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     MoneyField(
                       controller: actual,
                       autofocus: true,
                       label: Text('實際餘額（${account.currency}）'),
                       onChanged: (_) => setState(() => error = ''),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     if (difference != null)
                       _DifferenceBanner(
                         differenceMinor: difference,
@@ -603,7 +603,7 @@ class ReconciliationPage extends ConsumerWidget {
                         zeroText: '帳面與實際相符，將記錄為已確認',
                         nonZeroText: '確認後會新增一筆餘額調整',
                       ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     FTextField(
                       control: FTextFieldControl.managed(controller: note),
                       label: Text('差異說明'),
@@ -694,9 +694,9 @@ class ReconciliationPage extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _AmountLine(label: '系統明細合計', value: moneyText(calculated)),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppGap.sm),
                     _AmountLine(label: '已繳金額', value: moneyText(paid)),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     MoneyField(
                       controller: actual,
                       autofocus: true,
@@ -704,7 +704,7 @@ class ReconciliationPage extends ConsumerWidget {
                       description: Text('依銀行寄來的帳單填寫'),
                       onChanged: (_) => setState(() => error = ''),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     if (difference != null)
                       _DifferenceBanner(
                         differenceMinor: difference,
@@ -713,7 +713,7 @@ class ReconciliationPage extends ConsumerWidget {
                         nonZeroText: '差額會記入信用卡負債並列為帳單核對差額',
                       ),
                     if (difference != null && difference != 0) ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppGap.md),
                       KgzSelect<CardBillReconciliationReason>(
                         value: reason == CardBillReconciliationReason.none
                             ? null
@@ -733,7 +733,7 @@ class ReconciliationPage extends ConsumerWidget {
                           error = '';
                         }),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppGap.md),
                       FTextField(
                         control: FTextFieldControl.managed(controller: note),
                         label: Text('差異說明'),
@@ -876,7 +876,7 @@ class _InvestmentDifferenceBanner extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: pale,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
         children: [
@@ -884,7 +884,7 @@ class _InvestmentDifferenceBanner extends StatelessWidget {
             balanced ? Icons.check_circle_outline : Icons.difference_outlined,
             color: color,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppGap.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -976,7 +976,7 @@ class _SectionTitle extends StatelessWidget {
           context,
         ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
       ),
-      const SizedBox(height: 4),
+      const SizedBox(height: AppGap.xs),
       Text(subtitle, style: TextStyle(color: context.colors.textMuted)),
     ],
   );
@@ -1024,7 +1024,7 @@ class _DifferenceBanner extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: pale,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
         children: [
@@ -1032,7 +1032,7 @@ class _DifferenceBanner extends StatelessWidget {
             balanced ? Icons.check_circle_outline : Icons.difference_outlined,
             color: color,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppGap.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1217,7 +1217,7 @@ class _BillsSectionState extends State<_BillsSection> {
           selected: _pendingOnly,
           onSelected: (value) => setState(() => _pendingOnly = value),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppGap.md),
         if (entries.isEmpty)
           EmptyState(
             icon: Icons.receipt_long_outlined,

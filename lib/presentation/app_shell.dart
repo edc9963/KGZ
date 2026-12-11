@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:forui/forui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,9 +63,63 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   final _mobileActions = ValueNotifier<Map<String, Widget?>>({});
 
+  // Every destination renders inside the one scroll view below, so without
+  // this the offset leaked between tabs: scroll down 總覽, tap 帳務, and 帳務
+  // opened half-way down past its title and filters. Each path keeps its
+  // own offset instead, restored after the new page has laid out.
+  final _scroll = ScrollController();
+  final _scrollOffsets = <String, double>{};
+  String? _scrollPath;
+
+  // The phone footer stacks a page action (快速記帳, 新增支出…) on top of the
+  // bottom navigation, together close to a fifth of the screen. The action
+  // row slides away while scrolling down through content and returns on
+  // scrolling up or at the top of the page.
+  final _footerActionVisible = ValueNotifier<bool>(true);
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_updateFooterAction);
+  }
+
+  void _updateFooterAction() {
+    if (!_scroll.hasClients) return;
+    final position = _scroll.position;
+    if (position.pixels <= position.minScrollExtent + 24) {
+      _footerActionVisible.value = true;
+    } else if (position.userScrollDirection == ScrollDirection.reverse) {
+      _footerActionVisible.value = false;
+    } else if (position.userScrollDirection == ScrollDirection.forward) {
+      _footerActionVisible.value = true;
+    }
+  }
+
+  void _trackScrollPath(String path) {
+    final previous = _scrollPath;
+    if (previous == path) return;
+    _scrollPath = path;
+    if (previous == null) return;
+    _footerActionVisible.value = true;
+    if (_scroll.hasClients) _scrollOffsets[previous] = _scroll.offset;
+    final target = _scrollOffsets[path] ?? 0;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients || _scrollPath != path) return;
+      final position = _scroll.position;
+      _scroll.jumpTo(
+        target
+            .clamp(position.minScrollExtent, position.maxScrollExtent)
+            .toDouble(),
+      );
+    });
+  }
+
   @override
   void dispose() {
     _mobileActions.dispose();
+    _scroll.removeListener(_updateFooterAction);
+    _scroll.dispose();
+    _footerActionVisible.dispose();
     super.dispose();
   }
 
@@ -149,12 +204,14 @@ class _AppShellState extends ConsumerState<AppShell> {
     final desktop = width >= 1024;
     final tablet = width >= 600 && !desktop;
     final store = ref.watch(appStoreProvider);
+    _trackScrollPath(path);
 
     final content = SafeArea(
       child: RefreshIndicator(
         onRefresh: store.reloadCloud,
         color: context.colors.accent,
         child: SingleChildScrollView(
+          controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
             desktop
@@ -267,7 +324,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           title: const Row(
             children: [
               BrandIcon(size: 28, borderRadius: 8),
-              SizedBox(width: 10),
+              SizedBox(width: AppGap.md),
               Text(
                 '快記帳',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
@@ -324,18 +381,28 @@ class _AppShellState extends ConsumerState<AppShell> {
             children: [
               if (action != null &&
                   MediaQuery.viewInsetsOf(context).bottom == 0)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 10, 24, 10),
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < children.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        if (children[i] is FButton)
-                          Expanded(child: children[i])
-                        else
-                          children[i],
-                      ],
-                    ],
+                ValueListenableBuilder<bool>(
+                  valueListenable: _footerActionVisible,
+                  builder: (context, visible, _) => AnimatedSize(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    alignment: Alignment.topCenter,
+                    child: visible
+                        ? Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+                            child: Row(
+                              children: [
+                                for (var i = 0; i < children.length; i++) ...[
+                                  if (i > 0) const SizedBox(width: AppGap.sm),
+                                  if (children[i] is FButton)
+                                    Expanded(child: children[i])
+                                  else
+                                    children[i],
+                                ],
+                              ],
+                            ),
+                          )
+                        : const SizedBox(width: double.infinity),
                   ),
                 ),
               FBottomNavigationBar(
@@ -346,10 +413,11 @@ class _AppShellState extends ConsumerState<AppShell> {
                   context.go(_destinations[mobileDestinations[index]].path);
                 },
                 children: [
-                  for (final index in mobileDestinations)
-                    FBottomNavigationBarItem(
-                      icon: Icon(_destinations[index].icon),
-                      label: Text(_destinations[index].label),
+                  for (final (position, index) in mobileDestinations.indexed)
+                    _bottomNavItem(
+                      context,
+                      _destinations[index],
+                      selected: position == (mobileIndex < 0 ? 0 : mobileIndex),
                     ),
                 ],
               ),
@@ -360,6 +428,40 @@ class _AppShellState extends ConsumerState<AppShell> {
       child: _withSyncState(context, store, content),
     );
   }
+}
+
+/// A bottom-bar item whose selected state is a filled pill behind the icon
+/// with dark ink — honey in light, slate in dark. forui's default colored
+/// the selected icon and label honey on the cream bar (about 1.5:1).
+FBottomNavigationBarItem _bottomNavItem(
+  BuildContext context,
+  _Destination destination, {
+  required bool selected,
+}) {
+  final colors = context.colors;
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  final pill = dark ? colors.selection : colors.primary;
+  final onPill = dark ? colors.onSelection : colors.onPrimary;
+  // A step darker than textMuted in light so the small labels clear 4.5:1.
+  final idle = dark ? colors.textMuted : const Color(0xFF6B6661);
+  return FBottomNavigationBarItem(
+    icon: AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+      decoration: BoxDecoration(
+        color: selected ? pill : Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Icon(destination.icon, size: 22, color: selected ? onPill : idle),
+    ),
+    label: Text(
+      destination.label,
+      style: TextStyle(
+        color: selected ? colors.text : idle,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      ),
+    ),
+  );
 }
 
 class _WorkspaceNavigation extends StatelessWidget {
@@ -425,7 +527,7 @@ class _DesktopSidebar extends StatelessWidget {
             child: Row(
               children: [
                 const BrandIcon(size: 40, borderRadius: 10),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppGap.md),
                 Text(
                   '快記帳',
                   style: TextStyle(
@@ -451,13 +553,13 @@ class _DesktopSidebar extends StatelessWidget {
                   child: Row(
                     children: [
                       Icon(_syncIcon(store), size: 16, color: colors.textMuted),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppGap.sm),
                       Expanded(
                         child: Text(
                           _syncLabel(store),
                           style: TextStyle(
                             color: colors.textMuted,
-                            fontSize: 12,
+                            fontSize: AppFontSize.caption,
                           ),
                         ),
                       ),
@@ -532,7 +634,7 @@ class _TabletRail extends StatelessWidget {
                           : variants.contains(FTappableVariant.hovered)
                           ? colors.subtle
                           : null,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                     ),
                     child: child,
                   ),
@@ -546,11 +648,11 @@ class _TabletRail extends StatelessWidget {
                               ? colors.accent
                               : colors.textMuted,
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppGap.xs),
                         Text(
                           _destinations[index].label,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: AppFontSize.caption,
                             fontWeight: selectedIndex == index
                                 ? FontWeight.w800
                                 : FontWeight.w500,
@@ -621,18 +723,18 @@ class _MigrationCard extends StatelessWidget {
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppGap.md),
                   Text(
                     bothExist
                         ? '本機有 $localCount 筆、雲端有 $cloudCount 筆資料。'
                         : '這個瀏覽器有 $localCount 筆既有資料，可以安全地上傳到你的雲端帳號。',
                   ),
                   if (bothExist) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppGap.sm),
                     const Text('合併時，相同 ID 會保留雲端版本，本機獨有資料會加入。'),
                   ],
                   if (store.isSaving) ...[
-                    const SizedBox(height: 20),
+                    const SizedBox(height: AppGap.xl),
                     Semantics(
                       liveRegion: true,
                       child: const Row(
@@ -641,14 +743,14 @@ class _MigrationCard extends StatelessWidget {
                             dimension: 20,
                             child: FCircularProgress(),
                           ),
-                          SizedBox(width: 12),
+                          SizedBox(width: AppGap.md),
                           Expanded(child: Text('正在處理資料，請稍候…')),
                         ],
                       ),
                     ),
                   ],
                   if (store.lastSyncError case final message?) ...[
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppGap.lg),
                     Semantics(
                       liveRegion: true,
                       child: Container(
@@ -656,7 +758,7 @@ class _MigrationCard extends StatelessWidget {
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: context.colors.expensePale,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -665,7 +767,7 @@ class _MigrationCard extends StatelessWidget {
                               Icons.error_outline,
                               color: context.colors.expense,
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: AppGap.md),
                             Expanded(
                               child: Text(
                                 message,
@@ -677,7 +779,7 @@ class _MigrationCard extends StatelessWidget {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppGap.xxl),
                   Wrap(
                     spacing: 10,
                     runSpacing: 10,

@@ -15,6 +15,7 @@ import 'data/local_repositories.dart';
 import 'data/local_ocr_import_repository.dart';
 import 'data/oauth_navigation.dart';
 import 'data/supabase_capture_setup_repository.dart';
+import 'data/supabase_card_statement_repository.dart';
 import 'data/supabase_finance_repository.dart';
 import 'data/supabase_market_data_repository.dart';
 import 'data/supabase_public_collection_repository.dart';
@@ -36,6 +37,10 @@ import 'presentation/widgets/brand_icon.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Read the address the page was opened at before anything renders: the
+  // splash MaterialApp below reports its own "/" route to the browser, which
+  // replaced the URL, so a refresh on /expenses used to land on 總覽.
+  final launchLocation = kIsWeb ? appLaunchLocation(currentBrowserUri()) : null;
   // Read local preferences first (fast, no network) so even the splash
   // screen's first frame already knows the user's light/dark/system choice
   // instead of flashing light and then flipping to dark.
@@ -58,6 +63,7 @@ Future<void> main() async {
       child: QuickLedgerApp(
         store: bootstrap.store,
         themeModeController: themeModeController,
+        launchLocation: launchLocation,
         startupAuthError: bootstrap.startupAuthError,
         startupAuthNotice: bootstrap.startupAuthNotice,
       ),
@@ -193,6 +199,9 @@ Future<_BootstrapResult> _bootstrapApp(SharedPreferences preferences) async {
     captureSetupRepository: supabaseConfigured
         ? SupabaseCaptureSetupRepository(Supabase.instance.client, supabaseUrl)
         : null,
+    cardStatementRepository: supabaseConfigured
+        ? SupabaseCardStatementRepository(Supabase.instance.client)
+        : null,
   );
   await store.initialize();
   return _BootstrapResult(
@@ -208,12 +217,17 @@ class QuickLedgerApp extends StatefulWidget {
     required this.themeModeController,
     this.startupAuthError,
     this.startupAuthNotice,
+    this.launchLocation,
     super.key,
   });
   final AppStore store;
   final ThemeModeController themeModeController;
   final String? startupAuthError;
   final String? startupAuthNotice;
+
+  /// Where the page was opened (see [appLaunchLocation]); the router starts
+  /// there instead of always at /dashboard.
+  final String? launchLocation;
 
   @override
   State<QuickLedgerApp> createState() => _QuickLedgerAppState();
@@ -223,7 +237,7 @@ class _QuickLedgerAppState extends State<QuickLedgerApp> {
   bool _showStartupAuthNotice = true;
 
   late final GoRouter _router = GoRouter(
-    initialLocation: '/dashboard',
+    initialLocation: widget.launchLocation ?? '/dashboard',
     refreshListenable: widget.store,
     redirect: (context, state) {
       final publicCollection = state.uri.path.startsWith('/collect/');
@@ -394,6 +408,44 @@ class _QuickLedgerAppState extends State<QuickLedgerApp> {
       routerConfig: _router,
     ),
   );
+}
+
+/// The in-app location for the address the page was opened at — path and
+/// query, minus OAuth callback parameters and any fragment — or null for the
+/// root or anything that isn't one of the app's own routes.
+@visibleForTesting
+String? appLaunchLocation(Uri uri) {
+  const prefixes = [
+    '/dashboard',
+    '/reports',
+    '/expenses',
+    '/cards',
+    '/accounts',
+    '/investments',
+    '/reconciliation',
+    '/orders',
+    '/settings',
+    '/login',
+    '/collect/',
+    '/line-import/',
+  ];
+  final path = uri.path;
+  if (!prefixes.any(path.startsWith)) return null;
+  final query = Map<String, String>.from(uri.queryParameters)
+    ..removeWhere(
+      (key, _) => const {
+        'code',
+        'error',
+        'error_code',
+        'error_description',
+        'auth_return',
+        'auth_source',
+      }.contains(key),
+    );
+  return Uri(
+    path: path,
+    queryParameters: query.isEmpty ? null : query,
+  ).toString();
 }
 
 bool _isOAuthCallbackUri(Uri uri) {

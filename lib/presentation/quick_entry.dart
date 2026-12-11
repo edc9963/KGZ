@@ -25,7 +25,7 @@ Future<void> showQuickEntry(
       builder: (context) => DecoratedBox(
         decoration: BoxDecoration(
           color: context.colors.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
         ),
         child: FractionallySizedBox(
           heightFactor: 1,
@@ -149,7 +149,7 @@ class _QuickEntryEditorState extends ConsumerState<_QuickEntryEditor> {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppGap.md),
               // Figma quick-entry sheet: rose (light) / orange (dark)
               // segmented control for the entry kind.
               KgzTabBar<QuickEntryKind>(
@@ -168,10 +168,14 @@ class _QuickEntryEditorState extends ConsumerState<_QuickEntryEditor> {
                   });
                 },
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: AppGap.lg),
               Expanded(
                 child: SingleChildScrollView(
                   child: Column(
+                    // Stretch so the 分類 block lines up with the fields
+                    // above it; centered, it sat indented whenever its chips
+                    // didn't fill a whole row.
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       MoneyField(
                         controller: _amount,
@@ -185,7 +189,7 @@ class _QuickEntryEditorState extends ConsumerState<_QuickEntryEditor> {
                         validator: (value) =>
                             parseMoney(value ?? '') <= 0 ? '請輸入大於 0 的金額' : null,
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppGap.md),
                       ItemNameField(
                         controller: _item,
                         suggestions: store.itemNamesFor(
@@ -203,7 +207,7 @@ class _QuickEntryEditorState extends ConsumerState<_QuickEntryEditor> {
                             ? '請輸入項目'
                             : null,
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppGap.md),
                       FormField<String>(
                         initialValue: _category,
                         validator: (_) => _category == null ? '請選擇分類' : null,
@@ -214,10 +218,10 @@ class _QuickEntryEditorState extends ConsumerState<_QuickEntryEditor> {
                               '分類',
                               style: TextStyle(
                                 color: context.colors.textMuted,
-                                fontSize: 12.5,
+                                fontSize: AppFontSize.small,
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: AppGap.sm),
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
@@ -235,6 +239,13 @@ class _QuickEntryEditorState extends ConsumerState<_QuickEntryEditor> {
                                       setState(() => _category = category);
                                       field.didChange(category);
                                     },
+                                    prefix: Icon(
+                                      categoryVisual(
+                                        category,
+                                        context.colors,
+                                      ).icon,
+                                      size: 16,
+                                    ),
                                     child: Text(category),
                                   ),
                               ],
@@ -246,82 +257,19 @@ class _QuickEntryEditorState extends ConsumerState<_QuickEntryEditor> {
                                   field.errorText!,
                                   style: TextStyle(
                                     color: context.colors.expense,
-                                    fontSize: 12,
+                                    fontSize: AppFontSize.caption,
                                   ),
                                 ),
                               ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppGap.md),
                       if (_kind == QuickEntryKind.expense) ...[
-                        KgzSelect<PaymentMethod>(
-                          value: _payment,
-                          label: Text('付款方式'),
-                          items: [
-                            for (final method in PaymentMethod.selectableWith())
-                              KgzSelectItem(method, method.label),
-                          ],
-                          onChanged: (value) => setState(() {
-                            _payment = value!;
-                            _error = null;
-                            if (_payment == PaymentMethod.creditCard) {
-                              _cardId = store.data.cards
-                                  .where(
-                                    (card) => card.isActive && card.isCredit,
-                                  )
-                                  .firstOrNull
-                                  ?.id;
-                            } else if (_payment == PaymentMethod.debitCard) {
-                              _cardId = store.data.cards
-                                  .where(
-                                    (card) => card.isActive && card.isDebit,
-                                  )
-                                  .firstOrNull
-                                  ?.id;
-                            }
-                          }),
-                        ),
-                        if (_payment == PaymentMethod.creditCard ||
-                            _payment == PaymentMethod.debitCard) ...[
-                          const SizedBox(height: 12),
-                          KgzSelect<String>(
-                            value:
-                                store.data.cards.any(
-                                  (card) => card.id == _cardId,
-                                )
-                                ? _cardId
-                                : null,
-                            label: Text(
-                              _payment == PaymentMethod.creditCard
-                                  ? '信用卡'
-                                  : '金融卡',
-                            ),
-                            items: [
-                              for (final card in store.data.cards.where(
-                                (card) =>
-                                    card.isActive &&
-                                    (_payment == PaymentMethod.creditCard
-                                        ? card.isCredit
-                                        : card.isDebit),
-                              ))
-                                KgzSelectItem(
-                                  card.id,
-                                  '${card.name} •${card.lastFour}',
-                                ),
-                            ],
-                            validator: (value) =>
-                                value == null ? '請先建立可用卡片' : null,
-                            onChanged: (value) =>
-                                setState(() => _cardId = value),
-                          ),
-                        ] else if (_payment != PaymentMethod.telecomBill) ...[
-                          const SizedBox(height: 12),
-                          _accountField(store),
-                        ],
+                        _paymentFields(store),
                       ] else
                         _accountField(store),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppGap.sm),
                       FAccordion(
                         control: FAccordionControl.managed(
                           onChange: (expanded) =>
@@ -386,7 +334,7 @@ class _QuickEntryEditorState extends ConsumerState<_QuickEntryEditor> {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppGap.lg),
               FButton(
                 size: FButtonSizeVariant.lg,
                 onPress: _submitting || !store.canWrite ? null : _save,
@@ -402,6 +350,74 @@ class _QuickEntryEditorState extends ConsumerState<_QuickEntryEditor> {
           ),
         ),
       ),
+    );
+  }
+
+  /// 付款方式 plus the card or account it draws on. The two sit side by
+  /// side so the second field is visible without scrolling on a phone,
+  /// where it used to end up hidden behind the save button.
+  Widget _paymentFields(AppStore store) {
+    final methodField = KgzSelect<PaymentMethod>(
+      value: _payment,
+      label: Text('付款方式'),
+      items: [
+        for (final method in PaymentMethod.selectableWith())
+          KgzSelectItem(method, method.label),
+      ],
+      onChanged: (value) => setState(() {
+        _payment = value!;
+        _error = null;
+        if (_payment == PaymentMethod.creditCard) {
+          _cardId = store.data.cards
+              .where((card) => card.isActive && card.isCredit)
+              .firstOrNull
+              ?.id;
+        } else if (_payment == PaymentMethod.debitCard) {
+          _cardId = store.data.cards
+              .where((card) => card.isActive && card.isDebit)
+              .firstOrNull
+              ?.id;
+        }
+      }),
+    );
+    final usesCard =
+        _payment == PaymentMethod.creditCard ||
+        _payment == PaymentMethod.debitCard;
+    final Widget? source = usesCard
+        ? KgzSelect<String>(
+            // Keyed by method: the select only reads its value on creation,
+            // so switching 信用卡 ⇄ 金融卡 needs a fresh one.
+            key: ValueKey(_payment),
+            value: store.data.cards.any((card) => card.id == _cardId)
+                ? _cardId
+                : null,
+            label: Text(
+              _payment == PaymentMethod.creditCard ? '信用卡' : '金融卡',
+            ),
+            items: [
+              for (final card in store.data.cards.where(
+                (card) =>
+                    card.isActive &&
+                    (_payment == PaymentMethod.creditCard
+                        ? card.isCredit
+                        : card.isDebit),
+              ))
+                KgzSelectItem(card.id, '${card.name} •${card.lastFour}'),
+            ],
+            validator: (value) => value == null ? '請先建立可用卡片' : null,
+            onChanged: (value) => setState(() => _cardId = value),
+          )
+        : _payment != PaymentMethod.telecomBill
+        ? _accountField(store)
+        : null;
+    if (source == null) return methodField;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: methodField),
+        const SizedBox(width: AppGap.md),
+        Expanded(child: source),
+      ],
     );
   }
 

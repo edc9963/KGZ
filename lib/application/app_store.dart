@@ -43,12 +43,14 @@ class AppStore extends ChangeNotifier {
     PublicCollectionRepository? publicCollectionRepository,
     MarketDataRepository? marketDataRepository,
     CaptureSetupRepository? captureSetupRepository,
+    CardStatementRepository? cardStatementRepository,
     Uuid uuid = const Uuid(),
   }) : _auth = authRepository,
        _finance = financeRepository,
        _orderImport = orderImportRepository,
        _publicCollection = publicCollectionRepository,
        captureSetup = captureSetupRepository,
+       cardStatements = cardStatementRepository,
        _uuid = uuid {
     ledger = LedgerQueries(() => data);
     marketData = MarketDataManager(this, marketDataRepository);
@@ -69,6 +71,10 @@ class AppStore extends ChangeNotifier {
 
   /// 自動記帳 token and status for Settings; null without a cloud backend.
   final CaptureSetupRepository? captureSetup;
+
+  /// Credit-card e-statements read from Gmail, shown on the bills page;
+  /// null without a cloud backend.
+  final CardStatementRepository? cardStatements;
   final Uuid _uuid;
   StreamSubscription<bool>? _authSubscription;
 

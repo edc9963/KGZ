@@ -341,3 +341,264 @@ abstract interface class OrderImportRepository {
     OcrProgressCallback? onProgress,
   });
 }
+
+/// One row of a parsed credit-card e-statement: a statement line KGZ has no
+/// matching charge for, or a KGZ charge the statement doesn't list.
+class CardStatementLine {
+  const CardStatementLine({
+    required this.description,
+    required this.amountMinor,
+    required this.kind,
+    this.date,
+  });
+
+  final DateTime? date;
+  final String description;
+  final int amountMinor;
+
+  /// charge, refund, payment, fee or installment (KGZ charges: charge).
+  final String kind;
+
+  factory CardStatementLine.fromJson(Json json) => CardStatementLine(
+    date: json['date'] is String ? DateTime.tryParse(json['date'] as String) : null,
+    description:
+        json['description'] as String? ?? json['label'] as String? ?? '',
+    amountMinor: (json['amountMinor'] as num? ?? 0).toInt(),
+    kind: json['kind'] as String? ?? 'charge',
+  );
+}
+
+/// A credit-card e-statement the server read from Gmail
+/// (card-statement-ingest), shown on the bill it belongs to.
+class CardStatementImport {
+  const CardStatementImport({
+    required this.id,
+    required this.status,
+    required this.bank,
+    required this.totalDueMinor,
+    required this.newChargesMinor,
+    required this.carryoverMinor,
+    required this.balanced,
+    required this.matchedCount,
+    required this.missingInLedger,
+    required this.missingOnStatement,
+    this.lines = const [],
+    this.cardId,
+    this.billId,
+    this.billMonth,
+    this.cardLastFour,
+    this.closingDate,
+    this.dueDate,
+    this.filledCount,
+  });
+
+  final String id;
+
+  /// parsed (waiting), applied (reconciled) or dismissed.
+  final String status;
+  final String bank;
+  final String? cardId;
+  final String? billId;
+  final String? billMonth;
+  final String? cardLastFour;
+  final DateTime? closingDate;
+  final DateTime? dueDate;
+  final int totalDueMinor;
+
+  /// This cycle's new charges (total due minus an unpaid carry-over).
+  final int newChargesMinor;
+  final int carryoverMinor;
+
+  /// Previous balance plus every statement line equals the total due.
+  final bool balanced;
+  final int matchedCount;
+  final List<CardStatementLine> missingInLedger;
+  final List<CardStatementLine> missingOnStatement;
+
+  /// Every line on the statement (payments included).
+  final List<CardStatementLine> lines;
+  final int? filledCount;
+
+  String get bankName => switch (bank) {
+    'cathay' => '國泰世華',
+    'taishin' => '台新',
+    'tcb' => '合作金庫',
+    _ => '銀行',
+  };
+
+  bool get isPending => status == 'parsed' && billId != null;
+
+  /// Lines 補上漏記的 would book: positive missing lines, minus those a
+  /// credit of the same amount cancels (same rule as planFill on the server).
+  int get fillableCount {
+    final positives = [
+      for (final line in missingInLedger)
+        if (line.kind != 'payment' && line.amountMinor > 0) line.amountMinor,
+    ];
+    for (final line in missingInLedger) {
+      if (line.kind == 'payment' || line.amountMinor >= 0) continue;
+      final index = positives.indexOf(-line.amountMinor);
+      if (index >= 0) positives.removeAt(index);
+    }
+    return filledCount == null ? positives.length : 0;
+  }
+
+  factory CardStatementImport.fromJson(Json json) {
+    List<CardStatementLine> lines(Object? value) => [
+      if (value is List)
+        for (final item in value)
+          if (item is Map)
+            CardStatementLine.fromJson(Map<String, dynamic>.from(item)),
+    ];
+    DateTime? date(Object? value) =>
+        value is String ? DateTime.tryParse(value) : null;
+    int minor(Object? value) => (value as num? ?? 0).toInt();
+    return CardStatementImport(
+      id: json['id'] as String,
+      status: json['status'] as String? ?? 'parsed',
+      bank: json['bank'] as String? ?? 'unknown',
+      cardId: json['cardId'] as String?,
+      billId: json['billId'] as String?,
+      billMonth: json['billMonth'] as String?,
+      cardLastFour: json['cardLastFour'] as String?,
+      closingDate: date(json['closingDate']),
+      dueDate: date(json['dueDate']),
+      totalDueMinor: minor(json['totalDueMinor']),
+      newChargesMinor: minor(json['newChargesMinor'] ?? json['totalDueMinor']),
+      carryoverMinor: minor(json['carryoverMinor']),
+      balanced: json['balanced'] == true,
+      matchedCount: minor(json['matchedCount']),
+      missingInLedger: lines(json['missingInLedger']),
+      missingOnStatement: lines(json['missingOnStatement']),
+      lines: lines(json['lines']),
+      filledCount: (json['filledCount'] as num?)?.toInt(),
+    );
+  }
+}
+
+/// A charge on a KGZ bill, for ticking it off against the statement.
+class StatementCharge {
+  const StatementCharge({
+    required this.id,
+    required this.date,
+    required this.amountMinor,
+    required this.label,
+  });
+
+  /// 'expense:<id>' or 'order:<id>' (CardBill.chargeIds).
+  final String id;
+  final DateTime date;
+  final int amountMinor;
+  final String label;
+
+  /// Booked from the bank's e-statement (補上漏記的), not typed in.
+  bool get fromStatement => id.startsWith('expense:statement-');
+}
+
+class StatementReconciliation {
+  const StatementReconciliation({
+    required this.matched,
+    required this.unmatchedLines,
+  });
+
+  /// Charge id → the statement line it was ticked off against.
+  final Map<String, CardStatementLine> matched;
+
+  /// Statement lines (payments excluded) no KGZ charge matched.
+  final List<CardStatementLine> unmatchedLines;
+}
+
+/// Ticks KGZ charges off against statement lines: same amount, purchase
+/// dates at most [maxDays] apart, closest date first, each used once; then a
+/// refund line plus its purchase line against a charge of the difference.
+/// Same rule as matchStatement in supabase/functions/_shared/card_statement.ts.
+StatementReconciliation reconcileStatement(
+  List<CardStatementLine> lines,
+  List<StatementCharge> charges, {
+  int maxDays = 4,
+}) {
+  int days(DateTime a, DateTime b) => DateTime(a.year, a.month, a.day)
+      .difference(DateTime(b.year, b.month, b.day))
+      .inDays
+      .abs();
+  final pool = [...charges];
+  final matched = <String, CardStatementLine>{};
+  final unmatched = <CardStatementLine>[];
+  for (final line in lines) {
+    if (line.kind == 'payment') continue;
+    final date = line.date;
+    StatementCharge? best;
+    var bestDistance = maxDays + 1;
+    if (date != null) {
+      for (final charge in pool) {
+        if (charge.amountMinor != line.amountMinor) continue;
+        final distance = days(charge.date, date);
+        if (distance <= maxDays && distance < bestDistance) {
+          best = charge;
+          bestDistance = distance;
+        }
+      }
+    }
+    if (best != null) {
+      matched[best.id] = line;
+      pool.remove(best);
+    } else {
+      unmatched.add(line);
+    }
+  }
+  // A tax refund taken off its purchase in KGZ (刷卡明細截圖的退稅): the
+  // statement lists the purchase and the refund apart, KGZ has one charge
+  // of the difference. Pair them up, refund newest first, the closest
+  // purchase dated up to 60 days before the refund. The charge is shown
+  // against the purchase line.
+  final refunds = unmatched
+      .where((line) =>
+          line.amountMinor < 0 && line.kind != 'payment' && line.date != null)
+      .toList()
+    ..sort((a, b) => b.date!.compareTo(a.date!));
+  for (final refund in refunds) {
+    CardStatementLine? purchase;
+    StatementCharge? charge;
+    var bestDistance = maxDays + 1;
+    for (final candidate in unmatched) {
+      final date = candidate.date;
+      if (date == null || candidate.amountMinor <= -refund.amountMinor) continue;
+      final gap = DateTime(refund.date!.year, refund.date!.month, refund.date!.day)
+          .difference(DateTime(date.year, date.month, date.day))
+          .inDays;
+      if (gap < 0 || gap > 60) continue;
+      for (final item in pool) {
+        if (item.amountMinor != candidate.amountMinor + refund.amountMinor) continue;
+        final distance = days(item.date, date);
+        if (distance <= maxDays && distance < bestDistance) {
+          purchase = candidate;
+          charge = item;
+          bestDistance = distance;
+        }
+      }
+    }
+    if (purchase == null || charge == null) continue;
+    matched[charge.id] = purchase;
+    pool.remove(charge);
+    unmatched
+      ..remove(purchase)
+      ..remove(refund);
+  }
+  return StatementReconciliation(matched: matched, unmatchedLines: unmatched);
+}
+
+class CardStatementActionResult {
+  const CardStatementActionResult({required this.ok, required this.message});
+
+  final bool ok;
+  final String message;
+}
+
+/// Parsed e-statements and their 補上漏記的／以帳單金額核對／先不要 actions.
+abstract interface class CardStatementRepository {
+  Future<List<CardStatementImport>> list();
+
+  /// [action] is fill, apply or dismiss. The server writes to the ledger;
+  /// reload the finance snapshot afterwards.
+  Future<CardStatementActionResult> act(String importId, String action);
+}

@@ -51,7 +51,7 @@ class AccountsPage extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: AppGap.xxl),
         HeroMetricCard(
           label: '帳戶總餘額',
           value: moneyText(
@@ -66,7 +66,7 @@ class AccountsPage extends ConsumerWidget {
           ),
           icon: Icons.account_balance_wallet_outlined,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppGap.md),
         SecondaryMetrics(
           child: ResponsiveGrid(
             minWidth: 210,
@@ -113,12 +113,12 @@ class AccountsPage extends ConsumerWidget {
                   mask: mask,
                 ),
                 icon: Icons.insights_outlined,
-                tone: context.colors.asset,
+                tone: context.colors.assetFigure,
               ),
             ],
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: AppGap.xxl),
         if (accounts.isEmpty)
           EmptyState(
             icon: Icons.account_balance_wallet_outlined,
@@ -171,22 +171,10 @@ class AccountsPage extends ConsumerWidget {
               ],
             ],
           ),
-        const SizedBox(height: 18),
-        FAccordion(
-          children: [
-            FAccordionItem(
-              title: Text('餘額計算方式', style: TextStyle(fontSize: 13)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    child: Text('期初餘額加上收支、投資、繳款與調整；編輯來源紀錄後自動重算。'),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        const SizedBox(height: AppGap.lg),
+        const KgzCollapsibleCard(
+          title: '餘額計算方式',
+          child: Text('期初餘額加上收支、投資、繳款與調整；編輯來源紀錄後自動重算。'),
         ),
       ],
     );
@@ -233,7 +221,7 @@ class AccountsPage extends ConsumerWidget {
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -241,7 +229,7 @@ class AccountsPage extends ConsumerWidget {
                         Text(
                           '${account.institution}・${account.type}・${account.currency}',
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: AppGap.sm),
                         Text(
                           '目前餘額 ${moneyText(store.accountBalance(account.id), currency: account.currency, mask: store.data.settings.maskBalances)}',
                           style: Theme.of(context).textTheme.titleLarge
@@ -250,7 +238,7 @@ class AccountsPage extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppGap.md),
                   if (entries.isEmpty)
                     const Expanded(
                       child: EmptyState(
@@ -540,14 +528,14 @@ class AccountsPage extends ConsumerWidget {
                           ? '請輸入帳戶名稱'
                           : null,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     FTextFormField(
                       control: FTextFieldControl.managed(
                         controller: institution,
                       ),
                       label: Text('銀行／機構'),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     KgzSelect<String>(
                       value: type,
                       label: Text('帳戶類型'),
@@ -561,7 +549,7 @@ class AccountsPage extends ConsumerWidget {
                       ].map((item) => KgzSelectItem(item, item)).toList(),
                       onChanged: (value) => setState(() => type = value!),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     Row(
                       children: [
                         Expanded(
@@ -578,7 +566,7 @@ class AccountsPage extends ConsumerWidget {
                                 setState(() => currency = value!),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppGap.md),
                         Expanded(
                           child: MoneyField(
                             controller: balance,
@@ -587,7 +575,7 @@ class AccountsPage extends ConsumerWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     FTextFormField(
                       control: FTextFieldControl.managed(controller: note),
                       label: Text('備註'),
@@ -672,7 +660,7 @@ class AccountsPage extends ConsumerWidget {
                 Text(
                   '目前餘額：${moneyText(store.accountBalance(account.id), currency: account.currency)}',
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppGap.lg),
                 KgzTabBar<String>(
                   tabs: const [
                     ('difference', '增加／減少', Icons.exposure),
@@ -681,7 +669,7 @@ class AccountsPage extends ConsumerWidget {
                   selected: mode,
                   onSelected: (value) => setState(() => mode = value),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppGap.lg),
                 MoneyField(
                   controller: amount,
                   autofocus: true,
@@ -690,7 +678,7 @@ class AccountsPage extends ConsumerWidget {
                     mode == 'difference' ? '增加填正數，減少填負數' : '輸入希望這個帳戶顯示的總餘額',
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppGap.md),
                 KgzValueField(
                   label: '調整日期',
                   value: dateText(date),
@@ -704,7 +692,7 @@ class AccountsPage extends ConsumerWidget {
                     if (picked != null) setState(() => date = picked);
                   },
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppGap.md),
                 FTextField(
                   control: FTextFieldControl.managed(controller: reason),
                   label: Text('原因'),
@@ -787,7 +775,7 @@ class AccountsPage extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text('選擇要保留的帳戶：'),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppGap.md),
                 KgzSelect<String>(
                   value: targetId,
                   label: Text('保留帳戶'),
@@ -801,7 +789,7 @@ class AccountsPage extends ConsumerWidget {
                   onChanged: (value) =>
                       setState(() => targetId = value ?? targetId),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppGap.lg),
                 Text(
                   '「${source.name}」的餘額與所有帳務紀錄會移到保留帳戶，'
                   '之後刪除這筆重複帳戶。此動作無法復原。',
@@ -952,7 +940,7 @@ class AccountsPage extends ConsumerWidget {
                             value == null ? '沒有可用的同幣別轉入帳戶' : null,
                         onChanged: (value) => setState(() => toId = value),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppGap.lg),
                       MoneyField(
                         controller: amount,
                         autofocus: true,
@@ -966,14 +954,14 @@ class AccountsPage extends ConsumerWidget {
                             parseMoney(value ?? '') <= 0 ? '請輸入大於 0 的金額' : null,
                         onChanged: (_) => setState(() {}),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppGap.md),
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: Theme.of(
                             context,
                           ).colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
                         ),
                         child: Row(
                           children: [
@@ -998,7 +986,7 @@ class AccountsPage extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppGap.md),
                       KgzValueField(
                         label: '轉帳日期',
                         value: dateText(date),
@@ -1015,7 +1003,7 @@ class AccountsPage extends ConsumerWidget {
                           if (picked != null) setState(() => date = picked);
                         },
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppGap.md),
                       FTextField(
                         control: FTextFieldControl.managed(controller: note),
                         label: Text('備註（選填）'),
@@ -1080,7 +1068,7 @@ class _TransferBalancePreview extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(label, style: Theme.of(context).textTheme.labelMedium),
-      const SizedBox(height: 3),
+      const SizedBox(height: AppGap.xs),
       Text(
         account == null ? '—' : moneyText(balance, currency: account!.currency),
         overflow: TextOverflow.ellipsis,
@@ -1133,7 +1121,7 @@ class _AccountRow extends StatelessWidget {
             color: account.isActive
                 ? context.colors.accentPale
                 : context.colors.subtle,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           child: Icon(
             color: context.colors.accent,
@@ -1169,7 +1157,7 @@ class _AccountRow extends StatelessWidget {
             account.type,
             account.currency,
           ].where((value) => value.isNotEmpty).join(' · '),
-          style: TextStyle(fontSize: 11.5, color: context.colors.textMuted),
+          style: TextStyle(fontSize: AppFontSize.caption, color: context.colors.textMuted),
         ),
         suffix: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1180,9 +1168,12 @@ class _AccountRow extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   moneyText(balance, currency: account.currency, mask: mask),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
+                    // An overdrawn account should stand out, not read like
+                    // any other balance.
+                    color: balance < 0 && !mask ? context.colors.expense : null,
                   ),
                 ),
               ),

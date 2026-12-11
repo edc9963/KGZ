@@ -1756,7 +1756,8 @@ void main() {
         ),
       );
       expect(find.text('財務總覽'), findsOneWidget);
-      expect(find.text('本月收入'), findsOneWidget);
+      expect(find.text('日均支出'), findsOneWidget);
+      expect(find.text('月底預估支出'), findsOneWidget);
       expect(find.text('信用卡待繳'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -1851,8 +1852,8 @@ void main() {
     final store = await _makeStore();
     final routes = <String, String>{
       '淨資產': '/reports',
-      '本月收入': '/expenses',
-      '本月支出': '/expenses',
+      '日均支出': '/expenses',
+      '月底預估支出': '/reports',
       '信用卡待繳': '/cards',
       '存款合計': '/accounts',
       '投資現值': '/investments',

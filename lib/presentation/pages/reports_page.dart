@@ -113,9 +113,9 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
             ),
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppGap.xl),
         _periodControls(),
-        const SizedBox(height: 14),
+        const SizedBox(height: AppGap.lg),
         LayoutBuilder(
           builder: (context, constraints) => KgzTabBar<_ReportTab>(
             tabs: const [
@@ -129,10 +129,10 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
           ),
         ),
         if (snapshot.issues.isNotEmpty) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: AppGap.lg),
           _issues(snapshot),
         ],
-        const SizedBox(height: 20),
+        const SizedBox(height: AppGap.xl),
         switch (_tab) {
           _ReportTab.summary => _summary(
             snapshot,
@@ -144,7 +144,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
           _ReportTab.profitLoss => _profitLoss(snapshot, currency, mask),
           _ReportTab.cashFlow => _cashFlow(snapshot, currency, mask),
         },
-        const SizedBox(height: 16),
+        const SizedBox(height: AppGap.lg),
         FAccordion(
           children: [
             FAccordionItem(
@@ -223,22 +223,22 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         children: [
           periodMenu,
           if (_preset == _PeriodPreset.custom) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: AppGap.md),
             if (constraints.maxWidth >= 300)
               Row(
                 children: [
                   Expanded(child: startButton),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppGap.md),
                   Expanded(child: endButton),
                 ],
               )
             else ...[
               startButton,
-              const SizedBox(height: 10),
+              const SizedBox(height: AppGap.md),
               endButton,
             ],
           ],
-          const SizedBox(height: 8),
+          const SizedBox(height: AppGap.sm),
           cutoff,
         ],
       );
@@ -283,7 +283,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
             title: Row(
               children: [
                 Icon(Icons.info_outline, color: warning),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppGap.md),
                 Expanded(child: Text('有 ${snapshot.issues.length} 項估值或資料品質提示')),
               ],
             ),
@@ -319,9 +319,9 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
           mask: mask,
         ),
         icon: Icons.account_balance_wallet_outlined,
-        tone: context.colors.asset,
+        tone: context.colors.assetFigure,
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: AppGap.md),
       ResponsiveGrid(
         children: [
           SummaryCard(
@@ -365,7 +365,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
           ),
         ],
       ),
-      const SizedBox(height: 18),
+      const SizedBox(height: AppGap.lg),
       // 期間支出分析 (with the tap-to-expand transaction list) comes before the
       // 淨資產趨勢 chart.
       LayoutBuilder(
@@ -409,16 +409,16 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(child: charts[0]),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: AppGap.lg),
                     Expanded(child: charts[1]),
                   ],
                 )
               : Column(
-                  children: [charts[0], const SizedBox(height: 16), charts[1]],
+                  children: [charts[0], const SizedBox(height: AppGap.lg), charts[1]],
                 );
         },
       ),
-      const SizedBox(height: 18),
+      const SizedBox(height: AppGap.lg),
       LayoutBuilder(
         builder: (context, constraints) {
           final wide = constraints.maxWidth >= 900;
@@ -431,16 +431,16 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(child: charts[0]),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: AppGap.lg),
                     Expanded(child: charts[1]),
                   ],
                 )
               : Column(
-                  children: [charts[0], const SizedBox(height: 16), charts[1]],
+                  children: [charts[0], const SizedBox(height: AppGap.lg), charts[1]],
                 );
         },
       ),
-      const SizedBox(height: 18),
+      const SizedBox(height: AppGap.lg),
       _barCard(
         data.monthlyTrend.length <= 6
             ? data.monthlyTrend
@@ -504,7 +504,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                     children: [
                       title,
                       if (latest != null) ...[
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppGap.xs),
                         latest,
                       ],
                     ],
@@ -515,18 +515,18 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                 );
               },
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppGap.sm),
             Row(
               children: [
                 Icon(Icons.circle, color: context.colors.asset, size: 10),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppGap.sm),
                 Text(
                   '資產扣除負債',
                   style: TextStyle(color: context.colors.textMuted),
                 ),
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: AppGap.lg),
             Semantics(
               label:
                   '近 6 個月淨資產：${points.map((item) => '${item.month.month} 月 ${moneyText(item.amountMinor, currency: currency, mask: mask)}').join('，')}',
@@ -577,7 +577,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                               padding: const EdgeInsets.only(top: 8),
                               child: Text(
                                 '${points[index].month.month}月',
-                                style: const TextStyle(fontSize: 11),
+                                style: const TextStyle(fontSize: AppFontSize.micro),
                               ),
                             );
                           },
@@ -643,7 +643,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: AppGap.xxl),
             for (final row in rows)
               Padding(
                 padding: const EdgeInsets.only(bottom: 18),
@@ -661,7 +661,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                                 constraints.maxWidth * row.$2.abs() / maxAmount,
                             decoration: BoxDecoration(
                               color: row.$3,
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: BorderRadius.circular(AppRadius.xs),
                             ),
                           ),
                         ),
@@ -788,7 +788,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
               titleStyle: TextStyle(
                 color: pieLabelColor(sliceColor(i)),
                 fontWeight: FontWeight.w800,
-                fontSize: 12,
+                fontSize: AppFontSize.caption,
               ),
             ),
         ],
@@ -804,7 +804,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
             color: selected == i
                 ? sliceColor(i).withValues(alpha: .14)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           child: Row(
             children: [
@@ -816,7 +816,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                   shape: BoxShape.circle,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppGap.sm),
               Expanded(
                 child: Text(
                   slices[i].label,
@@ -841,7 +841,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               if (onSelect != null) ...[
-                const SizedBox(width: 4),
+                const SizedBox(width: AppGap.xs),
                 Icon(
                   selected == i
                       ? Icons.keyboard_arrow_up_rounded
@@ -876,7 +876,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                 ?headerAction,
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppGap.lg),
             if (total <= 0)
               const SizedBox(
                 height: 260,
@@ -900,7 +900,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                           // hole) selected slice, so it doesn't spill over
                           // the header's 類別／支付方式 toggle.
                           SizedBox(height: 260, child: chart()),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: AppGap.md),
                           for (var i = 0; i < slices.length; i++)
                             legendRow(i, compact: true),
                         ],
@@ -911,7 +911,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                       child: Row(
                         children: [
                           Expanded(child: chart()),
-                          const SizedBox(width: 14),
+                          const SizedBox(width: AppGap.lg),
                           Expanded(
                             child: ListView.builder(
                               itemCount: slices.length,
@@ -926,13 +926,13 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                 ),
               ),
             if (touched >= 0 && touched < slices.length) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: AppGap.md),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Text(
                   '${slices[touched].label}：${moneyText(slices[touched].amountMinor, currency: currency, mask: mask)}',
@@ -942,7 +942,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
               ),
             ],
             if (onSelect != null && total > 0 && selected >= 0) ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: AppGap.lg),
               _expenseDetailPanel(
                 slices[selected].label,
                 details[slices[selected].label] ?? const [],
@@ -973,7 +973,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
     final total = items.fold(0, (sum, item) => sum + item.amountMinor);
     final headerStyle = TextStyle(
       color: muted,
-      fontSize: 12,
+      fontSize: AppFontSize.caption,
       fontWeight: FontWeight.w700,
     );
     const dateWidth = 84.0;
@@ -983,7 +983,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         color: Theme.of(
           context,
         ).colorScheme.surfaceContainerHighest.withValues(alpha: .5),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: color.withValues(alpha: .4)),
       ),
       padding: const EdgeInsets.fromLTRB(14, 6, 6, 12),
@@ -997,7 +997,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                 height: 10,
                 decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppGap.sm),
               Expanded(
                 child: Text(
                   '$label 消費明細・${items.length} 筆',
@@ -1055,7 +1055,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                           width: dateWidth,
                           child: Text(
                             dateText(item.date),
-                            style: TextStyle(color: muted, fontSize: 13),
+                            style: TextStyle(color: muted, fontSize: AppFontSize.small),
                           ),
                         ),
                         Expanded(
@@ -1065,7 +1065,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppGap.sm),
                         Text(
                           moneyText(
                             item.amountMinor,
@@ -1124,7 +1124,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppGap.sm),
             Row(
               children: [
                 Icon(Icons.square, color: context.colors.income, size: 14),
@@ -1133,7 +1133,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                 const Text(' 支出'),
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: AppGap.lg),
             SizedBox(
               height: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
                   ? 240
@@ -1180,7 +1180,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
                               '${points[index].month.month}月',
-                              style: const TextStyle(fontSize: 11),
+                              style: const TextStyle(fontSize: AppFontSize.micro),
                             ),
                           );
                         },
@@ -1198,7 +1198,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                             color: context.colors.income,
                             width: 9,
                             borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(3),
+                              top: Radius.circular(AppRadius.xs),
                             ),
                           ),
                           BarChartRodData(
@@ -1206,7 +1206,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                             color: context.colors.expense,
                             width: 9,
                             borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(3),
+                              top: Radius.circular(AppRadius.xs),
                             ),
                           ),
                         ],
@@ -1228,7 +1228,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
   ) => Column(
     children: [
       _statementCard('資產', data.assets, data.totalAssets, currency, mask),
-      const SizedBox(height: 16),
+      const SizedBox(height: AppGap.lg),
       _statementCard(
         '負債',
         data.liabilities,
@@ -1236,7 +1236,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         currency,
         mask,
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: AppGap.lg),
       _totalCard(
         '淨資產',
         data.netWorth,
@@ -1254,9 +1254,9 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
   ) => Column(
     children: [
       _statementCard('收入', data.income, data.totalIncome, currency, mask),
-      const SizedBox(height: 16),
+      const SizedBox(height: AppGap.lg),
       _statementCard('支出', data.expenses, data.totalExpenses, currency, mask),
-      const SizedBox(height: 16),
+      const SizedBox(height: AppGap.lg),
       _totalCard('本期餘絀', data.netIncome, currency, mask, true),
     ],
   );
@@ -1272,7 +1272,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
             mask,
             signed: true,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppGap.lg),
           _statementCard(
             '投資活動',
             data.investingCashFlow,
@@ -1281,7 +1281,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
             mask,
             signed: true,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppGap.lg),
           _statementCard(
             '籌資活動',
             data.financingCashFlow,
@@ -1290,7 +1290,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
             mask,
             signed: true,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppGap.lg),
           _statementCard(
             '其他調整',
             [
@@ -1303,7 +1303,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
             mask,
             signed: true,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppGap.lg),
           _totalCard(
             '現金淨變動',
             data.cashChange,
@@ -1336,7 +1336,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
               context,
             ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppGap.md),
           if (lines.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 20),
@@ -1447,7 +1447,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
               balanced ? Icons.check_circle_outline : Icons.error_outline,
               color: balanced ? success : Theme.of(context).colorScheme.error,
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppGap.md),
             Expanded(
               child: Text(
                 label,

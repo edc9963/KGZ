@@ -121,7 +121,7 @@ class KgzDialog extends StatelessWidget {
                     child: title!,
                   ),
                 if (content != null) ...[
-                  if (title != null) const SizedBox(height: 16),
+                  if (title != null) const SizedBox(height: AppGap.lg),
                   Flexible(
                     child: DefaultTextStyle.merge(
                       style: style.bodyTextStyle.copyWith(color: colors.text),
@@ -130,7 +130,7 @@ class KgzDialog extends StatelessWidget {
                   ),
                 ],
                 if (buttons.isNotEmpty) ...[
-                  const SizedBox(height: 20),
+                  const SizedBox(height: AppGap.xl),
                   if (phone)
                     Row(
                       children: [
@@ -139,7 +139,7 @@ class KgzDialog extends StatelessWidget {
                           index < buttons.length;
                           index++
                         ) ...[
-                          if (index > 0) const SizedBox(width: 10),
+                          if (index > 0) const SizedBox(width: AppGap.md),
                           Expanded(child: buttons[index]),
                         ],
                       ],
@@ -217,7 +217,7 @@ class HeroMetricCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: TextStyle(color: colors.textMuted, fontSize: 13),
+                  style: TextStyle(color: colors.textMuted, fontSize: AppFontSize.small),
                 ),
               ),
               if (badge != null)
@@ -226,7 +226,7 @@ class HeroMetricCard extends StatelessWidget {
                 DecoratedBox(
                   decoration: BoxDecoration(
                     color: (accent ?? colors.accent).withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(6),
@@ -234,12 +234,12 @@ class HeroMetricCard extends StatelessWidget {
                   ),
                 ),
               if (onTap != null) ...[
-                const SizedBox(width: 4),
+                const SizedBox(width: AppGap.xs),
                 Icon(Icons.chevron_right, size: 18, color: colors.textMuted),
               ],
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppGap.sm),
           SizedBox(
             width: double.infinity,
             child: FittedBox(
@@ -259,13 +259,13 @@ class HeroMetricCard extends StatelessWidget {
             ),
           ),
           if (caption != null) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: AppGap.xs),
             Text(
               caption!,
-              style: TextStyle(color: colors.textMuted, fontSize: 12.5),
+              style: TextStyle(color: colors.textMuted, fontSize: AppFontSize.small),
             ),
           ],
-          if (child != null) ...[const SizedBox(height: 14), child!],
+          if (child != null) ...[const SizedBox(height: AppGap.lg), child!],
         ],
       ),
     );
@@ -306,6 +306,91 @@ class KgzCard extends StatelessWidget {
   }
 }
 
+/// A compact row for lists that sit inside a [KgzCard] (transactions,
+/// recurring expenses, recent activity).
+///
+/// forui's `FItem` paints its own page-background fill, which inside a card
+/// showed up as dark stripes with wide gaps between rows. This row is
+/// transparent, so the card surface shows through, and pairs with
+/// [KgzListDivider] for a hairline between rows.
+class KgzListRow extends StatelessWidget {
+  const KgzListRow({
+    required this.title,
+    this.prefix,
+    this.subtitle,
+    this.suffix,
+    this.padding = const EdgeInsets.fromLTRB(16, 10, 8, 10),
+    super.key,
+  });
+
+  final Widget? prefix;
+  final Widget title;
+  final Widget? subtitle;
+  final Widget? suffix;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: padding,
+      child: Row(
+        children: [
+          if (prefix != null) ...[prefix!, const SizedBox(width: AppGap.md)],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DefaultTextStyle.merge(
+                  style: (textTheme.bodyMedium ?? const TextStyle()).copyWith(
+                    color: colors.text,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  child: title,
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: AppGap.xs),
+                  DefaultTextStyle.merge(
+                    style: (textTheme.bodySmall ?? const TextStyle()).copyWith(
+                      color: colors.textMuted,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    child: subtitle!,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (suffix != null) ...[const SizedBox(width: AppGap.sm), suffix!],
+        ],
+      ),
+    );
+  }
+}
+
+/// Hairline between [KgzListRow]s, indented to line up with the row text
+/// when the rows carry a 40px avatar prefix.
+class KgzListDivider extends StatelessWidget {
+  const KgzListDivider({this.indent = 68, this.endIndent = 16, super.key});
+
+  final double indent;
+  final double endIndent;
+
+  @override
+  Widget build(BuildContext context) => Divider(
+    height: 1,
+    thickness: 1,
+    indent: indent,
+    endIndent: endIndent,
+    color: context.colors.border,
+  );
+}
+
 /// A rounded progress track (Figma "Budget Progress"), drawn with forui's
 /// [FDeterminateProgress].
 class KgzProgressBar extends StatelessWidget {
@@ -328,11 +413,11 @@ class KgzProgressBar extends StatelessWidget {
       constraints: BoxConstraints.tightFor(height: height),
       trackDecoration: DecorationDelta.boxDelta(
         color: context.colors.subtle,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       fillDecoration: DecorationDelta.boxDelta(
         color: color ?? context.colors.chartC,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
     ),
   );
@@ -384,7 +469,7 @@ class SectionCard extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppGap.sm),
           child,
         ],
       ),
@@ -400,16 +485,65 @@ class SecondaryMetrics extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile) return child;
-    return FAccordion(
-      children: [
-        FAccordionItem(
-          title: const Text('更多摘要', style: TextStyle(fontSize: 13)),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: child,
+    return KgzCollapsibleCard(title: '更多摘要', child: child);
+  }
+}
+
+/// A card whose body folds away under a tappable title row — used for
+/// secondary summaries (更多摘要, 其他財務摘要, 餘額計算方式).
+///
+/// These used to be bare forui accordions whose title sat flush against the
+/// page edge with a divider under it, unlike every other card. This keeps
+/// the card surface, radius and inner padding of [KgzCard].
+class KgzCollapsibleCard extends StatelessWidget {
+  const KgzCollapsibleCard({
+    required this.title,
+    required this.child,
+    this.subtitle,
+    this.initiallyExpanded = false,
+    this.onExpansionChanged,
+    super.key,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget child;
+  final bool initiallyExpanded;
+  final ValueChanged<bool>? onExpansionChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return KgzCard(
+      child: Material(
+        type: MaterialType.transparency,
+        child: ExpansionTile(
+          initiallyExpanded: initiallyExpanded,
+          onExpansionChanged: onExpansionChanged,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+          shape: const Border(),
+          collapsedShape: const Border(),
+          iconColor: colors.textMuted,
+          collapsedIconColor: colors.textMuted,
+          title: Text(
+            title,
+            style: TextStyle(
+              color: colors.text,
+              fontSize: AppFontSize.body,
+              fontWeight: FontWeight.w700,
+            ),
           ),
+          subtitle: subtitle == null
+              ? null
+              : Text(
+                  subtitle!,
+                  style: TextStyle(color: colors.textMuted, fontSize: AppFontSize.small),
+                ),
+          children: [child],
         ),
-      ],
+      ),
     );
   }
 }
@@ -437,13 +571,13 @@ class StatusPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
         label,
         style: TextStyle(
           color: foreground,
-          fontSize: 11.5,
+          fontSize: AppFontSize.caption,
           fontWeight: FontWeight.w800,
         ),
       ),
@@ -467,7 +601,7 @@ class InfoNote extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: warn ? colors.warnPale : colors.accentPale,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -480,11 +614,11 @@ class InfoNote extends StatelessWidget {
             size: 18,
             color: foreground,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppGap.md),
           Expanded(
             child: Text(
               message,
-              style: TextStyle(color: foreground, fontSize: 13, height: 1.5),
+              style: TextStyle(color: foreground, fontSize: AppFontSize.small, height: 1.5),
             ),
           ),
         ],
@@ -511,7 +645,7 @@ class LinkRow extends StatelessWidget {
           color: variants.contains(FTappableVariant.hovered)
               ? colors.accentPale
               : null,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: colors.border),
         ),
         child: child,
@@ -522,7 +656,7 @@ class LinkRow extends StatelessWidget {
           children: [
             if (icon != null) ...[
               Icon(icon, size: 18, color: colors.accent),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppGap.md),
             ],
             Expanded(
               child: Text(
@@ -562,7 +696,7 @@ class KgzTabBar<T> extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: colors.border),
         boxShadow: [
           BoxShadow(
@@ -587,7 +721,7 @@ class KgzTabBar<T> extends StatelessWidget {
                         : variants.contains(FTappableVariant.hovered)
                         ? colors.subtle
                         : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                   child: child,
                 ),
@@ -604,7 +738,7 @@ class KgzTabBar<T> extends StatelessWidget {
                               ? colors.onSelection
                               : colors.textMuted,
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppGap.sm),
                       ],
                       Flexible(
                         child: Text(

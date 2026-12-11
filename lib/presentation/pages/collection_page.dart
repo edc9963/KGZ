@@ -63,7 +63,7 @@ class _CollectionPageState extends ConsumerState<CollectionPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             BrandIcon(size: 28, borderRadius: 7),
-            SizedBox(width: 8),
+            SizedBox(width: AppGap.sm),
             Text('快記帳收款'),
           ],
         ),
@@ -141,7 +141,7 @@ class _CollectionDetailsCard extends StatelessWidget {
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppGap.sm),
                   Text(
                     dateText(details.orderDate),
                     textAlign: TextAlign.center,
@@ -170,13 +170,13 @@ class _CollectionDetailsCard extends StatelessWidget {
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppGap.sm),
                   Text(
                     details.collectionMethod,
                     textAlign: TextAlign.center,
                     style: TextStyle(color: context.colors.textMuted),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: AppGap.lg),
                   if (isBankTransfer) ...[
                     if (details.bankQrData.isNotEmpty)
                       Center(
@@ -191,7 +191,7 @@ class _CollectionDetailsCard extends StatelessWidget {
                     else
                       const _Notice(text: '收款人尚未設定 QR Code 內容'),
                     if (details.bankAccountInfo.isNotEmpty) ...[
-                      const SizedBox(height: 14),
+                      const SizedBox(height: AppGap.lg),
                       SelectableText(
                         details.bankAccountInfo,
                         textAlign: TextAlign.center,
@@ -200,7 +200,7 @@ class _CollectionDetailsCard extends StatelessWidget {
                   ] else
                     const _Notice(text: '請以現金付款'),
                   if (details.orderNote.isNotEmpty) ...[
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppGap.lg),
                     Text(
                       details.orderNote,
                       textAlign: TextAlign.center,
@@ -208,7 +208,7 @@ class _CollectionDetailsCard extends StatelessWidget {
                     ),
                   ],
                   if (submitError case final error?) ...[
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppGap.lg),
                     Text(
                       error,
                       textAlign: TextAlign.center,
@@ -217,7 +217,7 @@ class _CollectionDetailsCard extends StatelessWidget {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppGap.xxl),
                   FButton(
                     mainAxisSize: MainAxisSize.min,
                     onPress:
@@ -239,12 +239,12 @@ class _CollectionDetailsCard extends StatelessWidget {
                             }),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppGap.md),
                   Text(
                     '收款人確認後才會入帳。',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: AppFontSize.caption,
                       color: context.colors.textMuted,
                     ),
                   ),
@@ -266,7 +266,7 @@ class _Notice extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       color: context.colors.background,
-      borderRadius: const BorderRadius.all(Radius.circular(12)),
+      borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
     ),
     child: Padding(padding: const EdgeInsets.all(14), child: Text(text)),
   );

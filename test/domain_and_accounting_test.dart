@@ -2193,6 +2193,28 @@ void main() {
       },
     );
 
+    test('zero-amount bill is not reported as paid', () async {
+      final store = await _store(
+        AppData(accounts: [bank, liability], cards: const [card]),
+      );
+      final bill = CardBill(
+        id: 'bill-zero',
+        userId: 'user',
+        cardId: card.id,
+        month: '2026-08',
+        chargeIds: const [],
+        manualAdjustmentMinor: 0,
+        paidMinor: 0,
+        dueDate: DateTime(2026, 9, 15),
+        autoDebitDate: DateTime(2026, 9, 30),
+        note: '',
+      );
+      expect(
+        store.billStatus(bill, now: DateTime(2026, 9, 1)),
+        CardBillStatus.noPayment,
+      );
+    });
+
     test('rejects duplicate month, missing reason, and overpayment', () async {
       final existing = CardBill(
         id: 'existing-v9',

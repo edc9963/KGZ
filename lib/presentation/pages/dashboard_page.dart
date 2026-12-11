@@ -30,7 +30,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     final store = ref.watch(appStoreProvider);
     final settings = store.data.settings;
     final mask = settings.maskBalances;
-    final desktop = MediaQuery.sizeOf(context).width >= 1100;
+    final width = MediaQuery.sizeOf(context).width;
+    final desktop = width >= 1100;
+    // Phones (top bar) and desktops (sidebar) already have a 隱藏金額
+    // toggle in the app shell; only the tablet rail lacks one.
+    final showMaskToggle = width >= 600 && width < 1024;
     _otherExpanded ??= false;
     final records = transactionDisplayRecords(store);
     // Each of these is read more than once below (net worth is itself built
@@ -52,7 +56,13 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     final spentRatio = currentMonthIncome <= 0
         ? (currentMonthExpense > 0 ? 1.0 : 0.0)
         : currentMonthExpense / currentMonthIncome;
-    final daysLeft = DateTime(now.year, now.month + 1, 0).day - now.day;
+    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
+    final daysLeft = daysInMonth - now.day;
+    // Pace figures that the hero doesn't already show: the average spend per
+    // elapsed day, and where the month lands if that pace holds.
+    final dailyExpense = currentMonthExpense ~/ now.day;
+    final projectedExpense = dailyExpense * daysInMonth;
+    final spentPercent = (spentRatio * 100).round();
     final monthSpending = <String, int>{};
     for (final record in records) {
       if (record.isIncome ||
@@ -78,23 +88,24 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           action: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              FTooltip(
-                tipBuilder: (context, _) => Text(mask ? '顯示金額' : '隱藏金額'),
-                child: FButton.icon(
-                  variant: FButtonVariant.secondary,
-                  onPress: () => store.updateSettings(
-                    settings.copyWith(maskBalances: !mask),
-                  ),
-                  semanticsLabel: mask ? '顯示金額' : '隱藏金額',
-                  child: Icon(
-                    mask
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
+              if (showMaskToggle)
+                FTooltip(
+                  tipBuilder: (context, _) => Text(mask ? '顯示金額' : '隱藏金額'),
+                  child: FButton.icon(
+                    variant: FButtonVariant.secondary,
+                    onPress: () => store.updateSettings(
+                      settings.copyWith(maskBalances: !mask),
+                    ),
+                    semanticsLabel: mask ? '顯示金額' : '隱藏金額',
+                    child: Icon(
+                      mask
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                    ),
                   ),
                 ),
-              ),
               if (desktop) ...[
-                const SizedBox(width: 10),
+                if (showMaskToggle) const SizedBox(width: AppGap.md),
                 FButton(
                   mainAxisSize: MainAxisSize.min,
                   onPress: store.canWrite
@@ -107,7 +118,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             ],
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: AppGap.xxl),
         if (store.currenciesMissingFx.isNotEmpty) ...[
           InfoNote(
             '缺少 ${store.currenciesMissingFx.join('、')} 對 '
@@ -115,7 +126,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             warn: true,
             icon: Icons.currency_exchange,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppGap.lg),
         ],
         // Figma "本月剩餘預算" hero: this month's income minus spending, how
         // much of the income is already spent, and the days left.
@@ -132,10 +143,17 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               Row(
                 children: [
                   Text(
-                    '已花費 ${(spentRatio * 100).round()}%',
+                    // Spending is measured against this month's income (there
+                    // is no budget setting), so say so — a bare "已花費 151%"
+                    // didn't tell what it was a percentage of.
+                    currentMonthIncome <= 0
+                        ? '本月尚無收入'
+                        : spentPercent > 100
+                        ? '支出為收入的 $spentPercent%（超出 ${spentPercent - 100}%）'
+                        : '支出為收入的 $spentPercent%',
                     style: TextStyle(
                       color: context.colors.textMuted,
-                      fontSize: 12.5,
+                      fontSize: AppFontSize.small,
                     ),
                   ),
                   const Spacer(),
@@ -143,17 +161,17 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                     '距月底 $daysLeft 天',
                     style: TextStyle(
                       color: context.colors.textMuted,
-                      fontSize: 12.5,
+                      fontSize: AppFontSize.small,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppGap.sm),
               KgzProgressBar(
                 value: spentRatio,
                 color: spentRatio > .8 ? context.colors.chartA : null,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppGap.md),
               Row(
                 children: [
                   Expanded(
@@ -176,7 +194,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppGap.md),
         ResponsiveGrid(
           minWidth: 160,
           spacing: 12,
@@ -194,40 +212,48 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 mask: mask,
               ),
               icon: Icons.auto_graph_rounded,
-              tone: context.colors.asset,
+              tone: context.colors.assetFigure,
               onTap: () => context.go('/reports'),
             ),
             SummaryCard(
-              label: '本月收入',
+              label: '日均支出',
               value: moneyText(
-                currentMonthIncome,
+                dailyExpense,
                 currency: settings.defaultCurrency,
                 mask: mask,
               ),
               compactValue: compactMoneyText(
-                currentMonthIncome,
+                dailyExpense,
                 currency: settings.defaultCurrency,
                 mask: mask,
               ),
-              icon: Icons.south_west_rounded,
-              tone: context.colors.income,
+              caption: '本月前 ${now.day} 天平均',
+              icon: Icons.today_outlined,
+              tone: context.colors.expense,
               onTap: () => context.go('/expenses'),
             ),
             SummaryCard(
-              label: '本月支出',
+              label: '月底預估支出',
               value: moneyText(
-                currentMonthExpense,
+                projectedExpense,
                 currency: settings.defaultCurrency,
                 mask: mask,
               ),
               compactValue: compactMoneyText(
-                currentMonthExpense,
+                projectedExpense,
                 currency: settings.defaultCurrency,
                 mask: mask,
               ),
-              icon: Icons.north_east_rounded,
-              tone: context.colors.expense,
-              onTap: () => context.go('/expenses'),
+              caption: currentMonthIncome > 0 &&
+                      projectedExpense > currentMonthIncome
+                  ? '照目前速度會超出收入'
+                  : '照目前速度推估',
+              icon: Icons.query_stats_rounded,
+              tone: currentMonthIncome > 0 &&
+                      projectedExpense > currentMonthIncome
+                  ? context.colors.warn
+                  : context.colors.text,
+              onTap: () => context.go('/reports'),
             ),
             SummaryCard(
               label: '信用卡待繳',
@@ -247,132 +273,107 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppGap.md),
         _SpendingCard(store: store, spending: monthSpending, mask: mask),
-        const SizedBox(height: 12),
-        KgzCard(
-          child: FAccordion(
-            control: FAccordionControl.managed(
-              onChange: (expanded) => _otherExpanded = expanded.isNotEmpty,
-            ),
+        const SizedBox(height: AppGap.md),
+        KgzCollapsibleCard(
+          title: '其他財務摘要',
+          subtitle: '存款、投資、代墊與代收結果',
+          initiallyExpanded: _otherExpanded!,
+          onExpansionChanged: (expanded) => _otherExpanded = expanded,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              FAccordionItem(
-                initiallyExpanded: _otherExpanded!,
-                title: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      '其他財務摘要',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+              ResponsiveGrid(
+                minWidth: 180,
+                spacing: 12,
+                children: [
+                  SummaryCard(
+                    label: '存款合計',
+                    value: moneyText(
+                      depositTotal,
+                      currency: settings.defaultCurrency,
+                      mask: mask,
                     ),
-                    DefaultTextStyle.merge(
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: context.colors.textMuted,
-                      ),
-                      child: const Text('存款、投資、代墊與代收結果'),
+                    compactValue: compactMoneyText(
+                      depositTotal,
+                      currency: settings.defaultCurrency,
+                      mask: mask,
                     ),
-                  ],
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ResponsiveGrid(
-                        minWidth: 180,
-                        spacing: 12,
-                        children: [
-                          SummaryCard(
-                            label: '存款合計',
-                            value: moneyText(
-                              depositTotal,
-                              currency: settings.defaultCurrency,
-                              mask: mask,
-                            ),
-                            compactValue: compactMoneyText(
-                              depositTotal,
-                              currency: settings.defaultCurrency,
-                              mask: mask,
-                            ),
-                            icon: Icons.account_balance_wallet_outlined,
-                            tone: context.colors.asset,
-                            onTap: () => context.go('/accounts'),
-                          ),
-                          SummaryCard(
-                            label: '投資現值',
-                            value: moneyText(
-                              investmentValue,
-                              currency: settings.defaultCurrency,
-                              mask: mask,
-                            ),
-                            compactValue: compactMoneyText(
-                              investmentValue,
-                              currency: settings.defaultCurrency,
-                              mask: mask,
-                            ),
-                            icon: Icons.trending_up_rounded,
-                            tone: context.colors.chartB,
-                            onTap: () => context.go('/investments'),
-                          ),
-                          SummaryCard(
-                            label: '代墊應收款',
-                            value: moneyText(
-                              receivables,
-                              currency: settings.defaultCurrency,
-                              mask: mask,
-                            ),
-                            compactValue: compactMoneyText(
-                              receivables,
-                              currency: settings.defaultCurrency,
-                              mask: mask,
-                            ),
-                            icon: Icons.handshake_outlined,
-                            tone: context.colors.warn,
-                            onTap: () => context.go('/orders'),
-                          ),
-                          SummaryCard(
-                            label: collectionResult >= 0 ? '本月代收收益' : '本月代收損失',
-                            value: moneyText(
-                              collectionResult.abs(),
-                              currency: settings.defaultCurrency,
-                              mask: mask,
-                            ),
-                            compactValue: compactMoneyText(
-                              collectionResult.abs(),
-                              currency: settings.defaultCurrency,
-                              mask: mask,
-                            ),
-                            icon: collectionResult >= 0
-                                ? Icons.trending_up
-                                : Icons.trending_down,
-                            tone: collectionResult >= 0
-                                ? context.colors.income
-                                : context.colors.expense,
-                            onTap: () => context.go('/orders'),
-                          ),
-                        ],
-                      ),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: FButton(
-                          variant: FButtonVariant.ghost,
-                          mainAxisSize: MainAxisSize.min,
-                          onPress: () => context.go('/reports'),
-                          prefix: const Icon(
-                            Icons.insert_chart_outlined_rounded,
-                          ),
-                          child: const Text('查看完整報表'),
-                        ),
-                      ),
-                    ],
+                    icon: Icons.account_balance_wallet_outlined,
+                    tone: context.colors.assetFigure,
+                    onTap: () => context.go('/accounts'),
                   ),
+                  SummaryCard(
+                    label: '投資現值',
+                    value: moneyText(
+                      investmentValue,
+                      currency: settings.defaultCurrency,
+                      mask: mask,
+                    ),
+                    compactValue: compactMoneyText(
+                      investmentValue,
+                      currency: settings.defaultCurrency,
+                      mask: mask,
+                    ),
+                    icon: Icons.trending_up_rounded,
+                    tone: context.colors.assetFigure,
+                    onTap: () => context.go('/investments'),
+                  ),
+                  SummaryCard(
+                    label: '代墊應收款',
+                    value: moneyText(
+                      receivables,
+                      currency: settings.defaultCurrency,
+                      mask: mask,
+                    ),
+                    compactValue: compactMoneyText(
+                      receivables,
+                      currency: settings.defaultCurrency,
+                      mask: mask,
+                    ),
+                    icon: Icons.handshake_outlined,
+                    tone: context.colors.warn,
+                    onTap: () => context.go('/orders'),
+                  ),
+                  SummaryCard(
+                    label: collectionResult >= 0 ? '本月代收收益' : '本月代收損失',
+                    value: moneyText(
+                      collectionResult.abs(),
+                      currency: settings.defaultCurrency,
+                      mask: mask,
+                    ),
+                    compactValue: compactMoneyText(
+                      collectionResult.abs(),
+                      currency: settings.defaultCurrency,
+                      mask: mask,
+                    ),
+                    icon: collectionResult >= 0
+                        ? Icons.trending_up
+                        : Icons.trending_down,
+                    tone: collectionResult >= 0
+                        ? context.colors.income
+                        : context.colors.expense,
+                    onTap: () => context.go('/orders'),
+                  ),
+                ],
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FButton(
+                  variant: FButtonVariant.ghost,
+                  mainAxisSize: MainAxisSize.min,
+                  onPress: () => context.go('/reports'),
+                  prefix: const Icon(
+                    Icons.insert_chart_outlined_rounded,
+                  ),
+                  child: const Text('查看完整報表'),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppGap.md),
         LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 850;
@@ -385,21 +386,21 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             final activity = _RecentActivityCard(records: records, mask: mask);
             if (!wide) {
               return Column(
-                children: [reminder, const SizedBox(height: 16), activity],
+                children: [reminder, const SizedBox(height: AppGap.lg), activity],
               );
             }
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(flex: 4, child: reminder),
-                const SizedBox(width: 16),
+                const SizedBox(width: AppGap.lg),
                 Expanded(flex: 6, child: activity),
               ],
             );
           },
         ),
         if (store.data.accounts.isEmpty) ...[
-          const SizedBox(height: 20),
+          const SizedBox(height: AppGap.xl),
           KgzCard(
             color: context.colors.assetPale,
             child: Padding(
@@ -410,7 +411,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                     Icons.tips_and_updates_outlined,
                     color: context.colors.asset,
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: AppGap.lg),
                   const Expanded(child: Text('新增第一個帳戶，開始掌握收支與資產。')),
                   FButton(
                     mainAxisSize: MainAxisSize.min,
@@ -447,13 +448,21 @@ class _RecentActivityCard extends StatelessWidget {
             child: Center(child: Text('還沒有收支紀錄')),
           )
         else
-          for (final record in records.take(5))
-            FItem(
+          for (final (index, record) in records.take(5).indexed) ...[
+            if (index > 0) const KgzListDivider(indent: 52, endIndent: 0),
+            KgzListRow(
+              padding: const EdgeInsets.symmetric(vertical: 10),
               prefix: CategoryAvatar(category: record.category),
               title: Row(
                 children: [
-                  Flexible(child: Text(record.item)),
-                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      record.item,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: AppGap.sm),
                   CategoryBadge(category: record.category),
                 ],
               ),
@@ -468,6 +477,7 @@ class _RecentActivityCard extends StatelessWidget {
                 ),
               ),
             ),
+          ],
       ],
     ),
   );
@@ -492,7 +502,7 @@ class _ReminderCard extends StatelessWidget {
             child: Row(
               children: [
                 Icon(Icons.check_circle_outline, color: context.colors.income),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppGap.md),
                 const Text('今天沒有待處理提醒'),
               ],
             ),
@@ -525,7 +535,7 @@ class _ReminderCard extends StatelessWidget {
                                 ? context.colors.warn
                                 : context.colors.accent,
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: AppGap.md),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -542,7 +552,7 @@ class _ReminderCard extends StatelessWidget {
                                     '扣款帳戶餘額可能不足',
                                     style: TextStyle(
                                       color: context.colors.warn,
-                                      fontSize: 12,
+                                      fontSize: AppFontSize.caption,
                                     ),
                                   ),
                               ],
@@ -591,7 +601,7 @@ class _HeroFigure extends StatelessWidget {
     children: [
       Text(
         label,
-        style: TextStyle(color: context.colors.textMuted, fontSize: 12),
+        style: TextStyle(color: context.colors.textMuted, fontSize: AppFontSize.caption),
       ),
       Text(
         value,
@@ -661,14 +671,14 @@ class _SpendingCard extends StatelessWidget {
                             slices.first.label,
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
-                              fontSize: 13,
+                              fontSize: AppFontSize.small,
                             ),
                           ),
                           Text(
                             '${(slices.first.amountMinor * 100 / total).round()}%',
                             style: const TextStyle(
                               fontWeight: FontWeight.w900,
-                              fontSize: 15,
+                              fontSize: AppFontSize.body,
                             ),
                           ),
                         ],
@@ -676,7 +686,7 @@ class _SpendingCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 20),
+                const SizedBox(width: AppGap.xl),
                 Expanded(
                   child: Column(
                     children: [
@@ -691,7 +701,7 @@ class _SpendingCard extends StatelessWidget {
                                   slice.label,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 12.5),
+                                  style: const TextStyle(fontSize: AppFontSize.small),
                                 ),
                               ),
                               Expanded(
@@ -705,13 +715,13 @@ class _SpendingCard extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 10),
+                              const SizedBox(width: AppGap.md),
                               Text(
                                 mask
                                     ? '••••'
                                     : '${(slice.amountMinor * 100 / total).round()}%',
                                 style: const TextStyle(
-                                  fontSize: 12.5,
+                                  fontSize: AppFontSize.small,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),

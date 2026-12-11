@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../application/app_store.dart';
 import '../../application/providers.dart';
+import '../../data/repositories.dart';
 import '../../domain/models.dart';
 import '../design_tokens.dart';
 import '../widgets/common.dart';
@@ -50,13 +51,22 @@ class _CardsPageState extends ConsumerState<CardsPage> {
     final store = ref.watch(appStoreProvider);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final tabView = IndexedStack(
-          index: _tab,
-          children: [
-            _CardsList(onEdit: (card) => _showCardDialog(context, card)),
-            _BillsList(onEdit: (bill) => _showBillDialog(context, bill)),
-          ],
-        );
+        // Inside the app shell the page scrolls as a whole, so the lists
+        // render at full height there. They used to sit in a fixed 620px box
+        // with their own scrollbar — a scroll area inside the page's.
+        final bounded = constraints.hasBoundedHeight;
+        Widget list(int tab) => tab == 0
+            ? _CardsList(
+                scrollable: bounded,
+                onEdit: (card) => _showCardDialog(context, card),
+              )
+            : _BillsList(
+                scrollable: bounded,
+                onEdit: (bill) => _showBillDialog(context, bill),
+              );
+        final tabView = bounded
+            ? IndexedStack(index: _tab, children: [list(0), list(1)])
+            : list(_tab);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -71,17 +81,20 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                 child: const Text('新增'),
               ),
             ),
-            const SizedBox(height: 20),
-            KgzTabBar<int>(
-              tabs: const [(0, '卡片', null), (1, '信用卡帳單', null)],
-              selected: _tab,
-              onSelected: (value) => setState(() => _tab = value),
+            const SizedBox(height: AppGap.xl),
+            // Same width as the workspace tabs above it; stretched across the
+            // page it pushed its second tab out of view on narrower screens.
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: KgzTabBar<int>(
+                tabs: const [(0, '卡片', null), (1, '信用卡帳單', null)],
+                selected: _tab,
+                onSelected: (value) => setState(() => _tab = value),
+              ),
             ),
-            const SizedBox(height: 16),
-            if (constraints.hasBoundedHeight)
-              Expanded(child: tabView)
-            else
-              SizedBox(height: 620, child: tabView),
+            const SizedBox(height: AppGap.lg),
+            if (bounded) Expanded(child: tabView) else tabView,
+            const SizedBox(height: AppGap.md),
             KgzCard(
               color: context.colors.warnPale,
               child: Padding(
@@ -89,7 +102,7 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                 child: Row(
                   children: [
                     Icon(Icons.info_outline, color: context.colors.warn),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppGap.md),
                     Expanded(
                       child: Text(
                         '目前待扣款 ${moneyText(store.pendingCardMinor)}，'
@@ -148,7 +161,7 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                           ? (value) => setState(() => cardType = value!)
                           : null,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     FTextFormField(
                       control: FTextFieldControl.managed(controller: name),
                       label: Text('${cardType.label}名稱'),
@@ -157,7 +170,7 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                           ? '請輸入名稱'
                           : null,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     Row(
                       children: [
                         Expanded(
@@ -168,7 +181,7 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                             label: Text('發卡銀行'),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppGap.md),
                         Expanded(
                           child: FTextFormField(
                             control: FTextFieldControl.managed(
@@ -184,7 +197,7 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                       ],
                     ),
                     if (cardType == PaymentCardType.credit)
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppGap.md),
                     if (cardType == PaymentCardType.credit)
                       Row(
                         children: [
@@ -219,7 +232,7 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                         ],
                       ),
                     if (cardType == PaymentCardType.credit)
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppGap.md),
                     KgzSelect<String>(
                       value:
                           store.activeAssetAccounts.any(
@@ -242,7 +255,7 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                       validator: (value) => value == null ? '請選擇帳戶' : null,
                       onChanged: (value) => setState(() => accountId = value),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     FTextField(
                       control: FTextFieldControl.managed(controller: note),
                       label: Text('備註'),
@@ -407,13 +420,13 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                         );
                       }),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     FTextField(
                       control: FTextFieldControl.managed(controller: month),
                       label: Text('帳單月份'),
                       hint: '2026-07',
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppGap.lg),
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
@@ -450,13 +463,13 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                       description: Text('回饋或折抵可填負數'),
                       onChanged: (_) => setState(() {}),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     MoneyField(
                       controller: paid,
                       label: Text('已繳金額'),
                       description: Text('可記錄部分繳款；繳款會扣除自動扣款帳戶'),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     Row(
                       children: [
                         Expanded(
@@ -467,7 +480,7 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                                 setState(() => dueDate = value),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppGap.md),
                         Expanded(
                           child: _DateField(
                             label: '自動扣款日',
@@ -478,12 +491,12 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     FTextField(
                       control: FTextFieldControl.managed(controller: note),
                       label: Text('備註'),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     Align(
                       alignment: Alignment.centerRight,
                       child: Text(
@@ -702,7 +715,7 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                             })
                           : null,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     KgzValueField(
                       label: '帳單月份',
                       value: billMonth,
@@ -729,7 +742,7 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                         }
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppGap.lg),
                     Row(
                       children: [
                         Expanded(
@@ -749,7 +762,7 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                                 ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppGap.sm),
                         FButton(
                           variant: FButtonVariant.ghost,
                           mainAxisSize: MainAxisSize.min,
@@ -776,7 +789,7 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppGap.sm),
                     Text('本期結帳日 ${dateText(dates().closingDate)}；已自動預選結帳週期內紀錄'),
                     if (visible.isEmpty)
                       FItem(title: Text('沒有符合條件的未入帳紀錄'))
@@ -810,7 +823,7 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                       onChanged: (_) => setState(() {}),
                     ),
                     if (difference != 0) ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppGap.md),
                       KgzSelect<CardBillReconciliationReason>(
                         value: reason == CardBillReconciliationReason.none
                             ? null
@@ -824,7 +837,7 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                         ],
                         onChanged: (value) => setState(() => reason = value!),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppGap.md),
                       FTextField(
                         control: FTextFieldControl.managed(
                           controller: reconciliationNote,
@@ -837,7 +850,7 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     Wrap(
                       spacing: 12,
                       runSpacing: 8,
@@ -848,7 +861,7 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                         _BillMetric(label: '剩餘待繳', amountMinor: remaining),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     Row(
                       children: [
                         Expanded(
@@ -859,7 +872,7 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                                 setState(() => dueDate = value),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppGap.md),
                         Expanded(
                           child: _DateField(
                             label: '自動扣款日',
@@ -870,7 +883,7 @@ class _CardsPageState extends ConsumerState<CardsPage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     FTextField(
                       control: FTextFieldControl.managed(controller: note),
                       label: Text('帳單備註'),
@@ -992,8 +1005,12 @@ class _BillCandidate {
 }
 
 class _CardsList extends ConsumerWidget {
-  const _CardsList({required this.onEdit});
+  const _CardsList({required this.onEdit, this.scrollable = true});
   final ValueChanged<CreditCard> onEdit;
+
+  /// False when the page itself scrolls: the list then takes its full
+  /// height instead of scrolling on its own.
+  final bool scrollable;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1006,8 +1023,10 @@ class _CardsList extends ConsumerWidget {
       );
     }
     return ListView.separated(
+      shrinkWrap: !scrollable,
+      physics: scrollable ? null : const NeverScrollableScrollPhysics(),
       itemCount: store.data.cards.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      separatorBuilder: (_, __) => const SizedBox(height: AppGap.md),
       itemBuilder: (context, index) {
         final card = store.data.cards[index];
         final records = <_CardChargeRecord>[
@@ -1040,11 +1059,19 @@ class _CardsList extends ConsumerWidget {
         ]..sort((a, b) => b.date.compareTo(a.date));
         final unbilled = card.isCredit ? store.unbilledCardMinor(card.id) : 0;
         return KgzCard(
-          child: FAccordion(
+          child: Padding(
+            // Inset like the card's other content; the avatar sat right on
+            // the card's left edge.
+            padding: const EdgeInsets.symmetric(horizontal: AppGap.lg),
+            child: FAccordion(
             key: PageStorageKey('card-${card.id}'),
             children: [
               FAccordionItem(
+                // Top-aligned: the avatar used to float at the middle of a
+                // four-line block, and the menu button made the name's line
+                // taller than the rest, which left a gap above the name.
                 title: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     FAvatar.raw(
                       child: Icon(
@@ -1053,50 +1080,20 @@ class _CardsList extends ConsumerWidget {
                             : Icons.credit_card,
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppGap.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  card.name,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                              KgzPopoverMenu<String>(
-                                semanticsLabel: '卡片操作',
-                                entries: const [
-                                  KgzMenuEntry('edit', '編輯'),
-                                  KgzMenuEntry(
-                                    'delete',
-                                    '刪除',
-                                    destructive: true,
-                                  ),
-                                ],
-                                onSelected: (value) async {
-                                  if (value == 'edit') {
-                                    WidgetsBinding.instance
-                                        .addPostFrameCallback(
-                                          (_) => onEdit(card),
-                                        );
-                                    return;
-                                  }
-                                  if (value == 'delete' &&
-                                      await confirmDelete(context, '卡片')) {
-                                    await store.deleteCard(card.id);
-                                  }
-                                },
-                              ),
-                            ],
+                          Text(
+                            card.name,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                           DefaultTextStyle.merge(
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: AppFontSize.small,
                               color: context.colors.textMuted,
                             ),
                             child: Padding(
@@ -1111,6 +1108,30 @@ class _CardsList extends ConsumerWidget {
                           ),
                         ],
                       ),
+                    ),
+                    KgzPopoverMenu<String>(
+                      semanticsLabel: '卡片操作',
+                      entries: const [
+                        KgzMenuEntry('edit', '編輯'),
+                        KgzMenuEntry(
+                          'delete',
+                          '刪除',
+                          destructive: true,
+                        ),
+                      ],
+                      onSelected: (value) async {
+                        if (value == 'edit') {
+                          WidgetsBinding.instance
+                              .addPostFrameCallback(
+                                (_) => onEdit(card),
+                              );
+                          return;
+                        }
+                        if (value == 'delete' &&
+                            await confirmDelete(context, '卡片')) {
+                          await store.deleteCard(card.id);
+                        }
+                      },
                     ),
                   ],
                 ),
@@ -1127,7 +1148,7 @@ class _CardsList extends ConsumerWidget {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(Icons.receipt_long_outlined),
-                              SizedBox(width: 10),
+                              SizedBox(width: AppGap.md),
                               Text('目前沒有刷卡紀錄'),
                             ],
                           ),
@@ -1175,6 +1196,7 @@ class _CardsList extends ConsumerWidget {
               ),
             ],
           ),
+          ),
         );
       },
     );
@@ -1202,8 +1224,11 @@ class _CardChargeRecord {
 }
 
 class _BillsList extends ConsumerStatefulWidget {
-  const _BillsList({required this.onEdit});
+  const _BillsList({required this.onEdit, this.scrollable = true});
   final ValueChanged<CardBill> onEdit;
+
+  /// See [_CardsList.scrollable].
+  final bool scrollable;
 
   @override
   ConsumerState<_BillsList> createState() => _BillsListState();
@@ -1213,6 +1238,57 @@ class _BillsListState extends ConsumerState<_BillsList> {
   String? cardFilter;
   int? yearFilter;
   CardBillStatus? statusFilter;
+
+  /// E-statements the server read from Gmail (card-statement-ingest);
+  /// optional, so the bill list works the same without them.
+  List<CardStatementImport> _statements = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadStatements());
+  }
+
+  Future<void> _loadStatements() async {
+    final store = ref.read(appStoreProvider);
+    final repository = store.cardStatements;
+    if (repository == null || !store.isSignedIn) return;
+    try {
+      final items = await repository.list();
+      if (mounted) setState(() => _statements = items);
+    } catch (_) {
+      // Leave the bills as they are; the statement panel is only extra.
+    }
+  }
+
+  CardStatementImport? _statementFor(CardBill bill) =>
+      _statements.where((item) => item.billId == bill.id).firstOrNull ??
+      _statements
+          .where(
+            (item) =>
+                item.billId == null &&
+                item.cardId == bill.cardId &&
+                item.billMonth == bill.month,
+          )
+          .firstOrNull;
+
+  Future<CardStatementActionResult> _runStatementAction(
+    CardStatementImport statement,
+    String action,
+  ) async {
+    final store = ref.read(appStoreProvider);
+    final repository = store.cardStatements;
+    if (repository == null) {
+      return const CardStatementActionResult(ok: false, message: '沒有連線到雲端');
+    }
+    final result = await repository.act(statement.id, action);
+    if (result.ok) {
+      // The server changed bills/expenses; take the new snapshot.
+      await store.reloadCloud();
+      await _loadStatements();
+    }
+    return result;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1243,67 +1319,26 @@ class _BillsListState extends ConsumerState<_BillsList> {
             )
             .toList()
           ..sort((a, b) => b.dueDate.compareTo(a.dueDate));
-    return Column(
-      children: [
-        Wrap(
-          spacing: 12,
-          runSpacing: 8,
-          children: [
-            SizedBox(
-              width: 190,
-              child: KgzSelect<String?>(
-                value: cardFilter,
-                hint: '所有信用卡',
-                items: [
-                  const KgzSelectItem(null, '所有信用卡'),
-                  for (final card in store.data.cards.where(
-                    (item) => item.isCredit,
-                  ))
-                    KgzSelectItem(card.id, card.name),
-                ],
-                onChanged: (value) => setState(() => cardFilter = value),
-              ),
-            ),
-            SizedBox(
-              width: 150,
-              child: KgzSelect<int?>(
-                value: yearFilter,
-                hint: '所有年份',
-                items: [
-                  const KgzSelectItem(null, '所有年份'),
-                  for (final year in years) KgzSelectItem(year, '$year 年'),
-                ],
-                onChanged: (value) => setState(() => yearFilter = value),
-              ),
-            ),
-            SizedBox(
-              width: 150,
-              child: KgzSelect<CardBillStatus?>(
-                value: statusFilter,
-                hint: '所有狀態',
-                items: [
-                  const KgzSelectItem(null, '所有狀態'),
-                  for (final status in CardBillStatus.values)
-                    KgzSelectItem(status, status.label),
-                ],
-                onChanged: (value) => setState(() => statusFilter = value),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Expanded(
-          child: bills.isEmpty
-              ? const Center(child: Text('沒有符合篩選條件的帳單'))
+    final Widget list = bills.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: AppGap.xxl),
+                  child: Center(child: Text('沒有符合篩選條件的帳單')),
+                )
               : ListView.separated(
+                  shrinkWrap: !widget.scrollable,
+                  physics: widget.scrollable
+                      ? null
+                      : const NeverScrollableScrollPhysics(),
                   itemCount: bills.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  separatorBuilder: (_, __) => const SizedBox(height: AppGap.md),
                   itemBuilder: (context, index) {
                     final bill = bills[index];
                     final amount = store.billAmount(bill);
                     final outstanding = store.outstandingBillMinor(bill);
                     final status = store.billStatus(bill);
-                    final paid = status == CardBillStatus.paid;
+                    final paid =
+                        status == CardBillStatus.paid ||
+                        status == CardBillStatus.noPayment;
                     final card = store.cardById(bill.cardId);
                     final balance = card == null
                         ? 0
@@ -1341,6 +1376,12 @@ class _BillsListState extends ConsumerState<_BillsList> {
                                         ? '今天截止'
                                         : '距截止 $dueDays 天',
                                   ),
+                                  if (_statementFor(bill) case final statement?)
+                                    _StatementBadge(
+                                      statement: statement,
+                                      calculatedMinor: store
+                                          .calculatedBillAmount(bill),
+                                    ),
                                   if (insufficient && !paid)
                                     Text(
                                       '扣款帳戶餘額可能不足',
@@ -1435,7 +1476,7 @@ class _BillsListState extends ConsumerState<_BillsList> {
                                           : context.colors.warn,
                                     ),
                                   ),
-                                  const SizedBox(width: 14),
+                                  const SizedBox(width: AppGap.lg),
                                   Expanded(
                                     child: constraints.maxWidth < 620
                                         ? Column(
@@ -1443,7 +1484,7 @@ class _BillsListState extends ConsumerState<_BillsList> {
                                                 CrossAxisAlignment.start,
                                             children: [
                                               summary,
-                                              const SizedBox(height: 8),
+                                              const SizedBox(height: AppGap.sm),
                                               trailing,
                                             ],
                                           )
@@ -1462,8 +1503,61 @@ class _BillsListState extends ConsumerState<_BillsList> {
                       ),
                     );
                   },
-                ),
+                );
+    return Column(
+      mainAxisSize: widget.scrollable ? MainAxisSize.max : MainAxisSize.min,
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            SizedBox(
+              width: 190,
+              child: KgzSelect<String?>(
+                value: cardFilter,
+                hint: '所有信用卡',
+                items: [
+                  const KgzSelectItem(null, '所有信用卡'),
+                  for (final card in store.data.cards.where(
+                    (item) => item.isCredit,
+                  ))
+                    KgzSelectItem(card.id, card.name),
+                ],
+                onChanged: (value) => setState(() => cardFilter = value),
+              ),
+            ),
+            SizedBox(
+              width: 150,
+              child: KgzSelect<int?>(
+                value: yearFilter,
+                hint: '所有年份',
+                items: [
+                  const KgzSelectItem(null, '所有年份'),
+                  for (final year in years) KgzSelectItem(year, '$year 年'),
+                ],
+                onChanged: (value) => setState(() => yearFilter = value),
+              ),
+            ),
+            SizedBox(
+              width: 150,
+              child: KgzSelect<CardBillStatus?>(
+                value: statusFilter,
+                hint: '所有狀態',
+                items: [
+                  const KgzSelectItem(null, '所有狀態'),
+                  for (final status in CardBillStatus.values)
+                    KgzSelectItem(status, status.label),
+                ],
+                onChanged: (value) => setState(() => statusFilter = value),
+              ),
+            ),
+          ],
         ),
+        const SizedBox(height: AppGap.md),
+        if (widget.scrollable)
+          Expanded(child: list)
+        else
+          list,
       ],
     );
   }
@@ -1505,7 +1599,7 @@ class _BillsListState extends ConsumerState<_BillsList> {
                     '剩餘 ${moneyText(store.outstandingBillMinor(bill))}',
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppGap.md),
                 KgzSelect<String>(
                   value: accountId,
                   label: Text('扣款帳戶'),
@@ -1515,13 +1609,13 @@ class _BillsListState extends ConsumerState<_BillsList> {
                   ],
                   onChanged: (value) => setState(() => accountId = value),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppGap.md),
                 _DateField(
                   label: '繳款日期',
                   date: date,
                   onChanged: (value) => setState(() => date = value),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppGap.md),
                 FTextField(
                   control: FTextFieldControl.managed(controller: note),
                   label: Text('備註'),
@@ -1580,6 +1674,7 @@ class _BillsListState extends ConsumerState<_BillsList> {
       context: context,
       builder: (dialogContext, _, _) {
         final payments = store.billPayments(bill.id);
+        final statement = _statementFor(bill);
         return KgzDialog(
           title: Text(
             '${store.cardById(bill.cardId)?.name ?? '信用卡'} ${bill.month}',
@@ -1590,6 +1685,16 @@ class _BillsListState extends ConsumerState<_BillsList> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (statement != null) ...[
+                    _StatementSection(
+                      statement: statement,
+                      calculatedMinor: store.calculatedBillAmount(bill),
+                      canWrite: store.canWrite,
+                      onAction: (action) =>
+                          _runStatementAction(statement, action),
+                    ),
+                    FDivider(),
+                  ],
                   Text('銀行實際總額 ${moneyText(store.billAmount(bill))}'),
                   Text('明細合計 ${moneyText(store.calculatedBillAmount(bill))}'),
                   Text(
@@ -1598,12 +1703,28 @@ class _BillsListState extends ConsumerState<_BillsList> {
                   if (bill.reconciliationNote.isNotEmpty)
                     Text(bill.reconciliationNote),
                   FDivider(),
-                  Text('帳單明細', style: Theme.of(context).textTheme.titleSmall),
-                  for (final id in bill.chargeIds)
-                    FItem(
-                      title: Text(_chargeLabel(store, id)),
-                      suffix: Text(moneyText(_chargeAmount(store, id))),
+                  if (statement != null && statement.lines.isNotEmpty)
+                    _ReconciliationTable(
+                      statement: statement,
+                      charges: [
+                        for (final id in bill.chargeIds)
+                          _statementCharge(store, id),
+                      ],
+                    )
+                  else ...[
+                    Text(
+                      '帳單明細',
+                      style: Theme.of(context).textTheme.titleSmall,
                     ),
+                    for (final id in bill.chargeIds)
+                      FItem(
+                        title: Text(_chargeLabel(store, id)),
+                        subtitle: id.startsWith('expense:statement-')
+                            ? const Text('電子帳單補登')
+                            : null,
+                        suffix: Text(moneyText(_chargeAmount(store, id))),
+                      ),
+                  ],
                   FDivider(),
                   Row(
                     children: [
@@ -1672,6 +1793,29 @@ class _BillsListState extends ConsumerState<_BillsList> {
     );
   }
 
+  StatementCharge _statementCharge(AppStore store, String id) {
+    DateTime? date;
+    if (id.startsWith('expense:')) {
+      final sourceId = id.substring('expense:'.length);
+      date = store.data.expenses
+          .where((item) => item.id == sourceId)
+          .map((item) => item.date)
+          .firstOrNull;
+    } else if (id.startsWith('order:')) {
+      final sourceId = id.substring('order:'.length);
+      date = store.data.orders
+          .where((item) => item.id == sourceId)
+          .map((item) => item.date)
+          .firstOrNull;
+    }
+    return StatementCharge(
+      id: id,
+      date: date ?? DateTime(1970),
+      amountMinor: _chargeAmount(store, id),
+      label: _chargeLabel(store, id),
+    );
+  }
+
   String _chargeLabel(AppStore store, String id) {
     if (id.startsWith('expense:')) {
       final sourceId = id.substring('expense:'.length);
@@ -1704,6 +1848,315 @@ class _BillsListState extends ConsumerState<_BillsList> {
             .map((item) => item.totalMinor)
             .firstOrNull ??
         0;
+  }
+}
+
+/// 對帳勾稽: the bill's charges split into typed-in and booked-from-the-
+/// statement, each ticked off against a statement line (or not), plus the
+/// statement lines KGZ has no charge for.
+class _ReconciliationTable extends StatelessWidget {
+  const _ReconciliationTable({required this.statement, required this.charges});
+
+  final CardStatementImport statement;
+  final List<StatementCharge> charges;
+
+  static int _sum(Iterable<StatementCharge> items) =>
+      items.fold(0, (total, item) => total + item.amountMinor);
+
+  static String _short(DateTime? date) =>
+      date == null ? '' : '${date.month}/${date.day}';
+
+  @override
+  Widget build(BuildContext context) {
+    final result = reconcileStatement(statement.lines, charges);
+    final typed = [for (final c in charges) if (!c.fromStatement) c];
+    final booked = [for (final c in charges) if (c.fromStatement) c];
+    final ok = context.colors.income;
+    final warn = context.colors.warn;
+    final titleStyle = Theme.of(context).textTheme.titleSmall;
+
+    Widget chargeRow(StatementCharge charge) {
+      final line = result.matched[charge.id];
+      return FItem(
+        prefix: Icon(
+          line == null ? Icons.help_outline : Icons.check_circle,
+          size: 18,
+          color: line == null ? warn : ok,
+        ),
+        title: Text(charge.label),
+        subtitle: Text(
+          line == null
+              ? '帳單上沒有這筆（可能是下期才入帳，或金額不同）'
+              : '對到帳單 ${_short(line.date)} ${line.description}',
+          style: TextStyle(color: line == null ? warn : null),
+        ),
+        suffix: Text(moneyText(charge.amountMinor)),
+      );
+    }
+
+    final typedMatched = typed.where((c) => result.matched.containsKey(c.id));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('對帳勾稽', style: titleStyle),
+        Text(
+          '手動輸入 ${typed.length} 筆 ${moneyText(_sum(typed))}・'
+          '電子帳單補登 ${booked.length} 筆 ${moneyText(_sum(booked))}',
+        ),
+        Text(
+          '已勾稽 ${result.matched.length}/${charges.length} 筆'
+          '（手動輸入 ${typedMatched.length}/${typed.length}）・'
+          '帳單有、快記帳沒有 ${result.unmatchedLines.length} 筆',
+        ),
+        const SizedBox(height: AppGap.sm),
+        Text('手動輸入（${typed.length}）', style: titleStyle),
+        if (typed.isEmpty)
+          FItem(title: const Text('沒有手動輸入的消費'))
+        else
+          for (final charge in typed) chargeRow(charge),
+        if (booked.isNotEmpty) ...[
+          const SizedBox(height: AppGap.sm),
+          Text('電子帳單補登（${booked.length}）', style: titleStyle),
+          for (final charge in booked) chargeRow(charge),
+        ],
+        if (result.unmatchedLines.isNotEmpty) ...[
+          const SizedBox(height: AppGap.sm),
+          Text(
+            '帳單有、快記帳沒有（${result.unmatchedLines.length}）',
+            style: titleStyle,
+          ),
+          for (final line in result.unmatchedLines)
+            FItem(
+              prefix: Icon(Icons.add_circle_outline, size: 18, color: warn),
+              title: Text('${_short(line.date)} ${line.description}'),
+              subtitle: switch (line.kind) {
+                'installment' => const Text('分期'),
+                'fee' => const Text('費用'),
+                'refund' => const Text('退款／回饋（快記帳不記負數支出）'),
+                _ => null,
+              },
+              suffix: Text(moneyText(line.amountMinor)),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// One line on a bill card: what the bank's e-statement says.
+class _StatementBadge extends StatelessWidget {
+  const _StatementBadge({
+    required this.statement,
+    required this.calculatedMinor,
+  });
+
+  final CardStatementImport statement;
+  final int calculatedMinor;
+
+  @override
+  Widget build(BuildContext context) {
+    final difference = statement.newChargesMinor - calculatedMinor;
+    final (text, color) = switch (statement.status) {
+      'applied' => ('已依${statement.bankName}電子帳單核對', context.colors.income),
+      'dismissed' => (
+        '${statement.bankName}電子帳單 ${moneyText(statement.newChargesMinor)}（已略過）',
+        context.colors.textMuted,
+      ),
+      _ when difference == 0 => (
+        '${statement.bankName}電子帳單 ${moneyText(statement.newChargesMinor)}・與明細一致',
+        context.colors.income,
+      ),
+      _ => (
+        '${statement.bankName}電子帳單 ${moneyText(statement.newChargesMinor)}・差 ${moneyText(difference)}・待確認',
+        context.colors.warn,
+      ),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.receipt_long_outlined, size: 16, color: color),
+          const SizedBox(width: AppGap.xs),
+          Flexible(
+            child: Text(
+              text,
+              style: TextStyle(color: color, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The bank's e-statement for a bill, with the same actions as the LINE
+/// message: 補上漏記的／以帳單金額核對／先不要.
+class _StatementSection extends StatefulWidget {
+  const _StatementSection({
+    required this.statement,
+    required this.calculatedMinor,
+    required this.canWrite,
+    required this.onAction,
+  });
+
+  final CardStatementImport statement;
+  final int calculatedMinor;
+  final bool canWrite;
+  final Future<CardStatementActionResult> Function(String action) onAction;
+
+  @override
+  State<_StatementSection> createState() => _StatementSectionState();
+}
+
+class _StatementSectionState extends State<_StatementSection> {
+  bool _busy = false;
+  bool _done = false;
+  String? _message;
+  bool _messageIsError = false;
+
+  Future<void> _run(String action) async {
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    final result = await widget.onAction(action);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _done = result.ok;
+      _message = result.ok ? '${result.message}\n關閉後重新打開帳單即可看到更新後的明細。' : result.message;
+      _messageIsError = !result.ok;
+    });
+  }
+
+  String _lineText(CardStatementLine line) {
+    final date = line.date == null ? '' : '${line.date!.month}/${line.date!.day} ';
+    final suffix = switch (line.kind) {
+      'installment' => '（分期）',
+      'fee' => '（費用）',
+      'refund' => '（退款）',
+      _ => '',
+    };
+    return '・$date${line.description} ${moneyText(line.amountMinor)}$suffix';
+  }
+
+  List<Widget> _list(String title, List<CardStatementLine> lines, int limit) => [
+    if (lines.isNotEmpty) ...[
+      const SizedBox(height: AppGap.sm),
+      Text(
+        '$title（${lines.length} 筆）',
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      for (final line in lines.take(limit)) Text(_lineText(line)),
+      if (lines.length > limit) Text('…另外 ${lines.length - limit} 筆'),
+    ],
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final statement = widget.statement;
+    final difference = statement.newChargesMinor - widget.calculatedMinor;
+    final pending = statement.isPending && !_done;
+    final fillable = statement.fillableCount;
+    final due = statement.dueDate;
+    final missingInLedger = [
+      for (final line in statement.missingInLedger)
+        if (line.kind != 'payment') line,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.receipt_long_outlined, size: 18),
+            const SizedBox(width: AppGap.sm),
+            Expanded(
+              child: Text(
+                '${statement.bankName}電子帳單',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            Text(switch (statement.status) {
+              'applied' => '已核對',
+              'dismissed' => '已略過',
+              _ => '待確認',
+            }),
+          ],
+        ),
+        Text(
+          '銀行本期新增 ${moneyText(statement.newChargesMinor)}'
+          '${due == null ? '' : '・繳款截止 ${dateText(due)}'}',
+        ),
+        if (statement.carryoverMinor != 0)
+          Text(
+            '應繳總額 ${moneyText(statement.totalDueMinor)}，含上期未繳清 ${moneyText(statement.carryoverMinor)}',
+          ),
+        if (!statement.balanced)
+          Text(
+            '帳單明細加總跟應繳金額對不上，解析可能有誤，請以紙本／銀行 App 為準。',
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        if (statement.status == 'parsed')
+          Text(
+            difference == 0
+                ? '跟快記帳明細一致'
+                : '快記帳明細 ${moneyText(widget.calculatedMinor)}・差 ${moneyText(difference)}',
+          ),
+        // With every statement line available, the 對帳勾稽 table below
+        // shows these per charge instead.
+        if (statement.status == 'parsed' && statement.lines.isEmpty) ...[
+          ..._list('帳單有、快記帳沒有', missingInLedger, 12),
+          ..._list('快記帳有、帳單沒有', statement.missingOnStatement, 6),
+        ],
+        if (statement.filledCount != null)
+          Text('已從帳單補登 ${statement.filledCount} 筆'),
+        if (_message != null) ...[
+          const SizedBox(height: AppGap.sm),
+          Text(
+            _message!,
+            style: TextStyle(
+              color: _messageIsError
+                  ? Theme.of(context).colorScheme.error
+                  : null,
+            ),
+          ),
+        ],
+        if (pending) ...[
+          const SizedBox(height: AppGap.md),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (fillable > 0)
+                FButton(
+                  mainAxisSize: MainAxisSize.min,
+                  onPress: _busy || !widget.canWrite ? null : () => _run('fill'),
+                  child: Text('補上漏記的 $fillable 筆'),
+                ),
+              FButton(
+                mainAxisSize: MainAxisSize.min,
+                onPress: _busy || !widget.canWrite ? null : () => _run('apply'),
+                child: const Text('以帳單金額核對'),
+              ),
+              FButton(
+                variant: FButtonVariant.ghost,
+                mainAxisSize: MainAxisSize.min,
+                onPress: _busy || !widget.canWrite ? null : () => _run('dismiss'),
+                child: const Text('先不要'),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppGap.xs),
+          Text(
+            fillable > 0
+                ? '「補上漏記的」會新增帳單有、快記帳沒有的消費（自動猜分類），補完一致就自動核對；「以帳單金額核對」只把帳單金額設成銀行的數字。'
+                : '「以帳單金額核對」會把帳單金額設成銀行的數字，差額記入核對差額。',
+            style: TextStyle(color: context.colors.textMuted, fontSize: AppFontSize.caption),
+          ),
+        ],
+      ],
+    );
   }
 }
 

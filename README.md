@@ -248,6 +248,38 @@ npx supabase functions deploy line-pay-screenshot-ingest --no-verify-jwt
 npx supabase functions deploy line-webhook --no-verify-jwt
 ```
 
+### 信用卡電子帳單自動核對（Gmail 帳單 PDF → 解析 → LINE 確認）
+
+銀行每月寄的加密 PDF 電子帳單由 [`tool/card-statement-gmail-forwarder.gs`](tool/card-statement-gmail-forwarder.gs)
+（Gmail Apps Script，每 30 分鐘）送到 `card-statement-ingest`。伺服器用
+`STATEMENT_PDF_PASSWORDS` 裡的密碼打開 PDF（unpdf／pdf.js）、讀出結帳日、繳款截止日、
+應繳總額與每一筆明細，並檢查「上期金額＋所有明細＝本期應繳」。用卡號末四碼找到卡片、
+用結帳日推出帳單月份（`CardBill.month`）找到帳單，再逐筆比對快記帳的消費（同金額、
+日期差 4 天內）。
+
+- 本期新增金額跟快記帳試算一致、而且明細加總對得上：直接標記核對（不建立差額交易），
+  LINE 只通知。
+- 有差額：LINE 列出「帳單有、快記帳沒有」與「快記帳有、帳單沒有」，按「以帳單金額核對」
+  會比照網頁的對帳：帳單金額設為銀行數字、差額記為「漏登／其他」並在信用卡負債帳戶建立
+  `card-bill-reconciliation:<billId>` 調整、新增一筆對帳紀錄，同時遞增雲端 revision。
+- 有差額時也可以按「補上漏記的 N 筆」：帳單有、快記帳沒有的消費會新增成這期帳單的信用卡支出，分類依同一商家上次用的分類、再依關鍵字猜，猜不到記「其他」；跟沒記過的消費金額相同的退款或減免會互相抵銷，其他退款不建立支出（剩下的差額核對時記為「退款」）。補完一致就自動核對。快記帳多出來的消費不會被移動或刪除。
+- 上期未繳清的餘額不算本期新增；分期付款列會標「（分期）」。
+- 設定的密碼都打不開：PDF 暫存在 `card_statement_imports.pdf_data`，LINE 請你直接回覆密碼
+  （30 分鐘內、最多 5 次）。打開或按「略過」後 PDF 立即刪除；密碼不會存檔，但會留在 LINE 聊天記錄。
+
+```powershell
+npx supabase secrets set STATEMENT_PDF_PASSWORDS='{"cathay":"A123456789","taishin":"...","tcb":"..."}'
+npx supabase db push
+npx supabase functions deploy card-statement-ingest --no-verify-jwt
+npx supabase functions deploy line-webhook --no-verify-jwt
+```
+
+key 可用 `cathay`／`taishin`／`tcb`／`default`；依寄件者判斷銀行後先試該銀行的密碼，再試其他。
+Apps Script 用新專案貼上，指令碼屬性設 `KGZ_STATEMENT_URL`（`…/functions/v1/card-statement-ingest`）與
+`KGZ_TOKEN`（與 Apple Pay 共用的 `kgz_` 金鑰），執行一次 `runOnce`（會補送最近 40 天）再執行 `install`。
+目前驗證過國泰世華、台新的帳單版面；合作金庫用印出的版面重建測試資料，第一次收到真帳單時請留意結果。
+其他銀行用共同的欄位名稱解析，讀不出來會在 LINE 說明並記為 `failed`，不會寫入帳務。
+
 ### PWA
 
 網站 manifest、Apple Touch Icon、favicon 與 maskable icon 使用深炭灰、

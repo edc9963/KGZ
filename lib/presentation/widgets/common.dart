@@ -106,11 +106,11 @@ class PageHeader extends StatelessWidget {
               'KGZ  /  $crumb',
               style: TextStyle(
                 color: context.colors.textMuted,
-                fontSize: 12,
+                fontSize: AppFontSize.caption,
                 letterSpacing: .4,
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: AppGap.xxs),
           ],
           Text(
             title,
@@ -119,7 +119,7 @@ class PageHeader extends StatelessWidget {
             ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900),
           ),
           if (subtitle?.isNotEmpty == true) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: AppGap.xs),
             Text(
               subtitle!,
               style: Theme.of(
@@ -138,7 +138,7 @@ class PageHeader extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             heading,
-            const SizedBox(height: 14),
+            const SizedBox(height: AppGap.lg),
             Align(alignment: Alignment.centerLeft, child: action!),
           ],
         );
@@ -148,7 +148,7 @@ class PageHeader extends StatelessWidget {
           children: [
             Expanded(child: heading),
             if (action != null && !dock) ...[
-              const SizedBox(width: 16),
+              const SizedBox(width: AppGap.lg),
               Flexible(child: action!),
             ],
           ],
@@ -193,11 +193,11 @@ class EmptyState extends StatelessWidget {
             height: 68,
             decoration: BoxDecoration(
               color: context.colors.accentPale,
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
             child: Icon(icon, size: 32, color: context.colors.accent),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppGap.lg),
           Text(
             title,
             textAlign: TextAlign.center,
@@ -205,13 +205,13 @@ class EmptyState extends StatelessWidget {
               context,
             ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppGap.sm),
           Text(
             message,
             textAlign: TextAlign.center,
             style: TextStyle(color: context.colors.textMuted),
           ),
-          if (action != null) ...[const SizedBox(height: 16), action!],
+          if (action != null) ...[const SizedBox(height: AppGap.lg), action!],
         ],
       ),
     ),
@@ -279,15 +279,15 @@ class SummaryCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: context.colors.textMuted,
-                            fontSize: 13,
+                            fontSize: AppFontSize.small,
                           ),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppGap.sm),
                       DecoratedBox(
                         decoration: BoxDecoration(
                           color: color.withValues(alpha: .12),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
                         ),
                         child: Padding(
                           padding: EdgeInsets.all(compact ? 5 : 6),
@@ -299,7 +299,7 @@ class SummaryCard extends StatelessWidget {
                         ),
                       ),
                       if (onTap != null) ...[
-                        const SizedBox(width: 4),
+                        const SizedBox(width: AppGap.xs),
                         Icon(
                           Icons.chevron_right,
                           size: compact ? 16 : 18,
@@ -318,7 +318,7 @@ class SummaryCard extends StatelessWidget {
                     ),
                   ),
                   if (caption != null) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppGap.sm),
                     Text(
                       caption!,
                       maxLines: 2,
@@ -357,7 +357,7 @@ class CategoryBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: visual.pale,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Text(
         category,
@@ -558,12 +558,12 @@ class _CustomColorDialogState extends State<_CustomColorDialog> {
             onChanged: (s, v) =>
                 _updateFromHsv(_hsv.withSaturation(s).withValue(v)),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppGap.lg),
           _HueSlider(
             hue: _hsv.hue,
             onChanged: (h) => _updateFromHsv(_hsv.withHue(h)),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppGap.lg),
           Row(
             children: [
               Container(
@@ -575,7 +575,7 @@ class _CustomColorDialogState extends State<_CustomColorDialog> {
                   border: Border.all(color: context.colors.border),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppGap.md),
               Expanded(
                 child: FTextField(
                   control: FTextFieldControl.managed(
@@ -656,7 +656,7 @@ class _SaturationValueField extends StatelessWidget {
             height: 160,
             width: double.infinity,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -731,7 +731,7 @@ class _HueSlider extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 child: Container(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(colors: _hueColors),
@@ -746,7 +746,7 @@ class _HueSlider extends StatelessWidget {
                   child: Container(
                     width: 8,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(AppRadius.xs),
                       color: Colors.white,
                       border: Border.all(color: Colors.black26),
                       boxShadow: const [
@@ -1104,7 +1104,7 @@ Future<String?> showMoneyCalculator(
       builder: (context) => DecoratedBox(
         decoration: BoxDecoration(
           color: context.theme.colors.background,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
           border: Border(top: BorderSide(color: context.theme.colors.border)),
         ),
         child: _MoneyCalculatorSheet(initialValue: initialValue),
@@ -1371,7 +1371,7 @@ class _MoneyCalculatorSheetState extends State<_MoneyCalculatorSheet> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               decoration: BoxDecoration(
                 color: context.colors.subtle,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -1392,7 +1392,7 @@ class _MoneyCalculatorSheetState extends State<_MoneyCalculatorSheet> {
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppGap.lg),
             _CalculatorGrid(
               onDigit: _pressDigit,
               onOperator: _pressOperator,
@@ -1401,7 +1401,7 @@ class _MoneyCalculatorSheetState extends State<_MoneyCalculatorSheet> {
               onBackspace: _pressBackspace,
               onSign: _pressSign,
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppGap.lg),
             FButton(
               mainAxisSize: MainAxisSize.min,
               onPress: _confirm,
@@ -1454,7 +1454,7 @@ class _CalculatorGrid extends StatelessWidget {
                       background ?? context.colors.subtle,
                     )
                   : background ?? context.colors.subtle,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: child,
           ),
@@ -1471,8 +1471,8 @@ class _CalculatorGrid extends StatelessWidget {
         ),
       ),
     );
-    Widget spacer() => const SizedBox(width: 10);
-    Widget rowGap() => const SizedBox(height: 10);
+    Widget spacer() => const SizedBox(width: AppGap.md);
+    Widget rowGap() => const SizedBox(height: AppGap.md);
 
     final accent = context.colors.accent;
     final onAccent = context.colors.onPrimary;
@@ -1600,7 +1600,7 @@ Future<DateTime?> showKgzDatePicker({
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppGap.sm),
             FCalendar.grid(
               selectionControl: FDateSelectionControl.managedSingle(
                 initial: day(initialDate),

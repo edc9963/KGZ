@@ -341,6 +341,7 @@ enum CardBillAutoDebitState {
 
 enum CardBillStatus {
   paid('已繳清'),
+  noPayment('無需繳款'),
   debitFailed('扣款失敗'),
   overdue('已逾期'),
   partiallyPaid('部分繳款'),

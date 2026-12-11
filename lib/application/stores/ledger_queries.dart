@@ -689,6 +689,10 @@ class LedgerQueries {
 
   CardBillStatus billStatus(CardBill bill, {DateTime? now}) {
     final paid = paidBillMinor(bill);
+    // A bill whose amount is 0 (no charges, all refunded, or a statement of
+    // 0) has nothing to settle -- it was never "paid off", so don't label it
+    // 已繳清 before anything has actually been paid.
+    if (billAmount(bill) == 0 && paid == 0) return CardBillStatus.noPayment;
     if (outstandingBillMinor(bill) == 0) return CardBillStatus.paid;
     if (bill.autoDebitState == CardBillAutoDebitState.failed) {
       return CardBillStatus.debitFailed;
