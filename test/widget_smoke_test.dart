@@ -650,6 +650,70 @@ void main() {
     expect(find.text('略過本機資料'), findsOneWidget);
   });
 
+  for (final route in ['/cards', '/reports', '/settings']) {
+    testWidgets('opening $route directly stays on $route after sign-in restore', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = await _makeStore(
+        auth: _WidgetAuth()..signedIn = true,
+        finance: _WidgetFinance(),
+      );
+      final themeModeController = await _makeThemeModeController();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appStoreProvider.overrideWith((ref) => store),
+            themeModeControllerProvider.overrideWith(
+              (ref) => themeModeController,
+            ),
+          ],
+          child: QuickLedgerApp(
+            store: store,
+            themeModeController: themeModeController,
+            launchLocation: route,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final router = GoRouter.of(tester.element(find.byType(Navigator).first));
+      expect(router.state.uri.path, route);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a signed-out deep link goes to login and keeps the target', (
+    tester,
+  ) async {
+    final store = await _makeStore(
+      auth: _WidgetAuth()..signedIn = false,
+      finance: _WidgetFinance(),
+    );
+    final themeModeController = await _makeThemeModeController();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appStoreProvider.overrideWith((ref) => store),
+          themeModeControllerProvider.overrideWith(
+            (ref) => themeModeController,
+          ),
+        ],
+        child: QuickLedgerApp(
+          store: store,
+          themeModeController: themeModeController,
+          launchLocation: '/reports',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final router = GoRouter.of(tester.element(find.byType(Navigator).first));
+    expect(router.state.uri.path, '/login');
+    expect(router.state.uri.queryParameters['next'], '/reports');
+  });
+
   testWidgets('merge action immediately shows progress feedback', (
     tester,
   ) async {

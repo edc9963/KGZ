@@ -171,24 +171,26 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
   Widget _periodControls() => LayoutBuilder(
     builder: (context, constraints) {
       final mobile = constraints.maxWidth < AppBreakpoints.mobile;
-      final periodMenu = DropdownMenu<_PeriodPreset>(
-        width: mobile ? constraints.maxWidth : null,
-        initialSelection: _preset,
-        label: const Text('報表期間'),
-        dropdownMenuEntries: const [
-          DropdownMenuEntry(value: _PeriodPreset.currentMonth, label: '本月'),
-          DropdownMenuEntry(
-            value: _PeriodPreset.recentSixMonths,
-            label: '近 6 個月',
-          ),
-          DropdownMenuEntry(value: _PeriodPreset.previousMonth, label: '上月'),
-          DropdownMenuEntry(value: _PeriodPreset.currentYear, label: '今年'),
-          DropdownMenuEntry(value: _PeriodPreset.previousYear, label: '去年'),
-          DropdownMenuEntry(value: _PeriodPreset.custom, label: '自訂期間'),
-        ],
-        onSelected: (value) {
-          if (value != null) setState(() => _preset = value);
-        },
+      // forui select rather than Material's DropdownMenu: the app shell has
+      // no Material ancestor, so the DropdownMenu's TextField asserted
+      // whenever 報表 was the first page shown (direct link / refresh).
+      final periodMenu = SizedBox(
+        width: mobile ? constraints.maxWidth : 220,
+        child: KgzSelect<_PeriodPreset>(
+          value: _preset,
+          label: const Text('報表期間'),
+          items: const [
+            KgzSelectItem(_PeriodPreset.currentMonth, '本月'),
+            KgzSelectItem(_PeriodPreset.recentSixMonths, '近 6 個月'),
+            KgzSelectItem(_PeriodPreset.previousMonth, '上月'),
+            KgzSelectItem(_PeriodPreset.currentYear, '今年'),
+            KgzSelectItem(_PeriodPreset.previousYear, '去年'),
+            KgzSelectItem(_PeriodPreset.custom, '自訂期間'),
+          ],
+          onChanged: (value) {
+            if (value != null) setState(() => _preset = value);
+          },
+        ),
       );
       final startButton = FButton(
         variant: FButtonVariant.outline,
