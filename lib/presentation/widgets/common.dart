@@ -1436,8 +1436,11 @@ class _MoneyCalculatorSheetState extends State<_MoneyCalculatorSheet> {
   }
 
   Widget _buildContent(BuildContext context, String expression) {
+    // Scrolls rather than overflowing on short windows: the pending
+    // expression line (e.g. "12 +") makes the panel taller mid-calculation,
+    // which pushed the 確定 button past a 600px-tall window.
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,

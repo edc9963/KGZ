@@ -11,9 +11,10 @@ void main() {
     // Figma Primary Action: honey yellow (light) / comet cyan (dark).
     expect(AppSemanticColors.light.primary, const Color(0xFFF4C84D));
     expect(AppSemanticColors.dark.primary, const Color(0xFF00CFFF));
-    // Selected tabs and segments: soft rose (light) / bright orange (dark).
+    // Selected tabs and segments: soft rose (light) / quiet slate (dark —
+    // replaced the earlier bright orange, see design_tokens.dart).
     expect(AppSemanticColors.light.selection, const Color(0xFFF0B4B9));
-    expect(AppSemanticColors.dark.selection, const Color(0xFFFF8A1F));
+    expect(AppSemanticColors.dark.selection, const Color(0xFF2E3850));
   });
 
   test('compact money keeps small values and abbreviates large values', () {
