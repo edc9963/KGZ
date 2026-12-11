@@ -84,9 +84,17 @@ void main() {
       tester.getBottomLeft(action).dy,
       lessThan(tester.getTopLeft(find.byType(FBottomNavigationBar)).dy),
     );
+    // Scrolling down through content slides the action row away to free
+    // the screen; scrolling back up brings it back at the same spot.
     await tester.drag(
       find.byType(SingleChildScrollView).first,
       const Offset(0, -500),
+    );
+    await tester.pumpAndSettle();
+    expect(action, findsNothing);
+    await tester.drag(
+      find.byType(SingleChildScrollView).first,
+      const Offset(0, 500),
     );
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(action), original);

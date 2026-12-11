@@ -50,7 +50,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const PageHeader(title: '設定'),
-        const SizedBox(height: 14),
+        const SizedBox(height: AppGap.lg),
         KgzTabBar<_SettingsTab>(
           tabs: const [
             (_SettingsTab.preferences, '偏好', null),
@@ -61,7 +61,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           selected: _tab,
           onSelected: (value) => setState(() => _tab = value),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: AppGap.xxl),
         if (_tab == _SettingsTab.preferences)
           _Section(
             title: '外觀',
@@ -77,7 +77,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ],
           ),
-        if (_tab == _SettingsTab.preferences) const SizedBox(height: 16),
+        if (_tab == _SettingsTab.preferences) const SizedBox(height: AppGap.lg),
         if (_tab == _SettingsTab.preferences)
           _Section(
             title: '一般偏好',
@@ -115,7 +115,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ],
           ),
-        if (_tab == _SettingsTab.preferences) const SizedBox(height: 16),
+        if (_tab == _SettingsTab.preferences) const SizedBox(height: AppGap.lg),
         if (_tab == _SettingsTab.categories)
           const _Section(
             title: '記帳分類',
@@ -123,7 +123,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             children: [_CategoryManager()],
           ),
         if (_tab == _SettingsTab.preferences || _tab == _SettingsTab.categories)
-          const SizedBox(height: 16),
+          const SizedBox(height: AppGap.lg),
         if (_tab == _SettingsTab.preferences)
           _Section(
             title: '匯率',
@@ -169,7 +169,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ),
             ],
           ),
-        if (_tab == _SettingsTab.preferences) const SizedBox(height: 16),
+        if (_tab == _SettingsTab.preferences) const SizedBox(height: AppGap.lg),
         if (_tab == _SettingsTab.sync)
           _Section(
             title: '提醒',
@@ -190,9 +190,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ],
           ),
-        if (_tab == _SettingsTab.sync) const SizedBox(height: 16),
+        if (_tab == _SettingsTab.sync) const SizedBox(height: AppGap.lg),
         if (_tab == _SettingsTab.sync) _CaptureSetup(store.captureSetup),
-        if (_tab == _SettingsTab.sync) const SizedBox(height: 16),
+        if (_tab == _SettingsTab.sync) const SizedBox(height: AppGap.lg),
         if (_tab == _SettingsTab.data)
           _Section(
             title: 'CSV 匯出',
@@ -258,7 +258,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ],
           ),
-        if (_tab == _SettingsTab.data) const SizedBox(height: 16),
+        if (_tab == _SettingsTab.data) const SizedBox(height: AppGap.lg),
         if (_tab == _SettingsTab.data)
           _Section(
             title: '原型資料',
@@ -319,7 +319,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ],
           ),
-        if (_tab == _SettingsTab.data) const SizedBox(height: 16),
+        if (_tab == _SettingsTab.data) const SizedBox(height: AppGap.lg),
         if (_tab == _SettingsTab.data)
           KgzCard(
             child: FItem(
@@ -346,12 +346,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ),
           ),
-        if (_tab == _SettingsTab.data) const SizedBox(height: 24),
+        if (_tab == _SettingsTab.data) const SizedBox(height: AppGap.xxl),
         if (_tab == _SettingsTab.data)
           Center(
             child: Text(
               '快記帳｜個人財務管理',
-              style: TextStyle(color: context.colors.textMuted, fontSize: 12),
+              style: TextStyle(color: context.colors.textMuted, fontSize: AppFontSize.caption),
             ),
           ),
       ],
@@ -393,7 +393,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ].map((value) => KgzSelectItem(value, value)).toList(),
                   onChanged: (value) => setState(() => currency = value!),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppGap.md),
                 KgzSelect<PaymentMethod>(
                   value: payment,
                   label: Text('預設付款方式'),
@@ -402,7 +402,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ).map((value) => KgzSelectItem(value, value.label)).toList(),
                   onChanged: (value) => setState(() => payment = value!),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppGap.md),
                 KgzSelect<String>(
                   value: categoryId,
                   label: Text('預設消費分類'),
@@ -584,14 +584,14 @@ class _CategoryManagerState extends ConsumerState<_CategoryManager> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppGap.md),
           Text(
             '拖曳調整選單順序；已使用的分類可停用或合併，但不會直接刪除。',
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: context.colors.textMuted),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppGap.sm),
           ReorderableListView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -735,7 +735,7 @@ class _CategoryManagerState extends ConsumerState<_CategoryManager> {
                   autofocus: true,
                   maxLength: 20,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppGap.md),
                 KgzSelect<String>(
                   value: iconKey,
                   label: const Text('圖示'),
@@ -750,7 +750,7 @@ class _CategoryManagerState extends ConsumerState<_CategoryManager> {
                   ],
                   onChanged: (value) => setDialogState(() => iconKey = value!),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppGap.lg),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
@@ -760,7 +760,7 @@ class _CategoryManagerState extends ConsumerState<_CategoryManager> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppGap.sm),
                 CategoryColorPicker(
                   value: colorKey,
                   onChanged: (value) => setDialogState(() => colorKey = value),
@@ -1031,9 +1031,9 @@ class _CaptureSetupState extends State<_CaptureSetup> {
                     token,
                     style: const TextStyle(fontFamily: 'monospace'),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppGap.xs),
                   Text('金鑰只會在這次顯示，離開頁面後請重新產生。', style: muted),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppGap.sm),
                   FButton(
                     variant: FButtonVariant.outline,
                     mainAxisSize: MainAxisSize.min,
@@ -1138,7 +1138,7 @@ class _CaptureGuide extends StatelessWidget {
           children: [
             Text(title),
             DefaultTextStyle.merge(
-              style: TextStyle(fontSize: 12.5, color: context.colors.textMuted),
+              style: TextStyle(fontSize: AppFontSize.small, color: context.colors.textMuted),
               child: Text(subtitle),
             ),
           ],
@@ -1153,16 +1153,16 @@ class _CaptureGuide extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Text('${index + 1}. $step'),
                 ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppGap.xs),
               SelectableText(
                 url,
                 style: TextStyle(
                   fontFamily: 'monospace',
-                  fontSize: 12,
+                  fontSize: AppFontSize.caption,
                   color: context.colors.textMuted,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppGap.sm),
               Wrap(
                 spacing: 10,
                 runSpacing: 10,
@@ -1215,7 +1215,7 @@ class _Section extends StatelessWidget {
           child: Row(
             children: [
               Icon(icon, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppGap.md),
               Text(
                 title,
                 style: Theme.of(
@@ -1241,7 +1241,12 @@ class _ThemeModeSelector extends StatelessWidget {
   final ValueChanged<ThemeMode> onChanged;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) {
+    // Under 跟隨系統 neither card is the explicit choice, which left no hint
+    // of which look was actually on screen; mark that one too.
+    final showing = Theme.of(context).brightness;
+    final followsSystem = mode == ThemeMode.system;
+    return Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       // Figma theme previews: each card is painted in its own theme's
@@ -1254,22 +1259,24 @@ class _ThemeModeSelector extends StatelessWidget {
               caption: '淺色',
               name: 'Warm Meadow',
               selected: mode == ThemeMode.light,
+              showingBySystem: followsSystem && showing == Brightness.light,
               onTap: () => onChanged(ThemeMode.light),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppGap.md),
           Expanded(
             child: _ThemePreviewCard(
               palette: AppSemanticColors.dark,
               caption: '深色',
               name: 'Stellar Night',
               selected: mode == ThemeMode.dark,
+              showingBySystem: followsSystem && showing == Brightness.dark,
               onTap: () => onChanged(ThemeMode.dark),
             ),
           ),
         ],
       ),
-      const SizedBox(height: 10),
+      const SizedBox(height: AppGap.md),
       Align(
         alignment: Alignment.centerLeft,
         child: FButton(
@@ -1281,11 +1288,16 @@ class _ThemeModeSelector extends StatelessWidget {
           selected: mode == ThemeMode.system,
           prefix: const Icon(Icons.brightness_auto_outlined, size: 18),
           onPress: () => onChanged(ThemeMode.system),
-          child: const Text('跟隨系統'),
+          child: Text(
+            followsSystem
+                ? '跟隨系統（目前${showing == Brightness.dark ? '深色' : '淺色'}）'
+                : '跟隨系統',
+          ),
         ),
       ),
     ],
   );
+  }
 }
 
 class _ThemePreviewCard extends StatelessWidget {
@@ -1295,24 +1307,29 @@ class _ThemePreviewCard extends StatelessWidget {
     required this.name,
     required this.selected,
     required this.onTap,
+    this.showingBySystem = false,
   });
 
   final AppSemanticColors palette;
   final String caption;
   final String name;
   final bool selected;
+
+  /// Not picked explicitly, but on screen because 跟隨系統 resolved to it.
+  final bool showingBySystem;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
-    label: '$caption主題 $name',
+    label:
+        '$caption主題 $name${selected ? '，使用中' : showingBySystem ? '，跟隨系統使用中' : ''}',
     excludeSemantics: true,
     child: DecoratedBox(
       decoration: BoxDecoration(
         color: palette.background,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
           color: selected ? context.colors.accent : context.colors.border,
           width: selected ? 2 : 1,
@@ -1325,9 +1342,35 @@ class _ThemePreviewCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                caption,
-                style: TextStyle(color: palette.textMuted, fontSize: 12),
+              Row(
+                children: [
+                  Text(
+                    caption,
+                    style: TextStyle(
+                      color: palette.textMuted,
+                      fontSize: AppFontSize.caption,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (selected || showingBySystem) ...[
+                    Icon(
+                      selected
+                          ? Icons.check_circle
+                          : Icons.brightness_auto_outlined,
+                      size: 16,
+                      color: selected ? palette.accent : palette.textMuted,
+                    ),
+                    const SizedBox(width: AppGap.xs),
+                    Text(
+                      selected ? '使用中' : '系統',
+                      style: TextStyle(
+                        color: selected ? palette.accent : palette.textMuted,
+                        fontSize: AppFontSize.caption,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ],
               ),
               Text(
                 name,
@@ -1336,7 +1379,7 @@ class _ThemePreviewCard extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppGap.sm),
               Text(
                 r'NT$ 28,460',
                 style: TextStyle(
@@ -1345,22 +1388,22 @@ class _ThemePreviewCard extends StatelessWidget {
                   fontWeight: FontWeight.w900,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppGap.md),
               Container(
                 height: 10,
                 decoration: BoxDecoration(
                   color: palette.primary,
-                  borderRadius: BorderRadius.circular(5),
+                  borderRadius: BorderRadius.circular(AppRadius.xs),
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppGap.sm),
               FractionallySizedBox(
                 widthFactor: .6,
                 child: Container(
                   height: 10,
                   decoration: BoxDecoration(
                     color: palette.selection,
-                    borderRadius: BorderRadius.circular(5),
+                    borderRadius: BorderRadius.circular(AppRadius.xs),
                   ),
                 ),
               ),

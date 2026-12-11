@@ -1,5 +1,6 @@
 import '../../domain/financial_reports.dart';
 import '../../domain/models.dart';
+import '../../domain/net_worth.dart';
 import 'first_or_null.dart';
 
 /// Read-only, derived views over [AppData] — account balances, the unified
@@ -43,6 +44,9 @@ class LedgerQueries {
 
   AppData? _holdingsFor;
   Map<String, Holding>? _holdingsCache;
+
+  AppData? _netWorthFor;
+  NetWorthBreakdown? _netWorthCache;
 
   AppData? _investmentTrendFor;
   final Map<int, List<InvestmentTrendPoint>> _investmentTrendCache = {};
@@ -211,6 +215,85 @@ class LedgerQueries {
       return configured;
     }
     return bankTransferAccounts.firstOrNull?.id;
+  }
+
+  // ---------------------------------------------------------------------
+  // Payment method ⇄ payment source
+  // ---------------------------------------------------------------------
+
+  /// The account an expense paid with [method] should draw on after the
+  /// user picks that method: [current] when it still fits, otherwise the
+  /// natural one (現金 → the system cash wallet, 銀行轉帳 → the default bank
+  /// account). Null for methods that don't take an account (cards, telecom).
+  String? defaultAccountFor(PaymentMethod method, {String? current}) {
+    final accounts = activeAssetAccounts;
+    bool valid(String? id) => accounts.any((item) => item.id == id);
+    switch (method) {
+      case PaymentMethod.creditCard:
+      case PaymentMethod.debitCard:
+      case PaymentMethod.telecomBill:
+        return null;
+      case PaymentMethod.cash:
+        if (valid(systemCashAccountId)) return systemCashAccountId;
+        final wallet = accounts
+            .where((item) => item.type == '現金')
+            .firstOrNull
+            ?.id;
+        return wallet ?? (valid(current) ? current : accounts.firstOrNull?.id);
+      case PaymentMethod.transfer:
+        if (bankTransferAccounts.any((item) => item.id == current)) {
+          return current;
+        }
+        return defaultBankTransferAccountId ??
+            (valid(current) && current != systemCashAccountId
+                ? current
+                : accounts
+                      .where((item) => item.id != systemCashAccountId)
+                      .firstOrNull
+                      ?.id);
+      default:
+        return valid(current) ? current : accounts.firstOrNull?.id;
+    }
+  }
+
+  /// The card an expense paid with [method] should use: [current] when it is
+  /// an active card of the right kind, otherwise the first such card. Null
+  /// for methods that don't use a card.
+  String? defaultCardFor(PaymentMethod method, {String? current}) {
+    final bool Function(CreditCard) kind = switch (method) {
+      PaymentMethod.creditCard => (card) => card.isCredit,
+      PaymentMethod.debitCard => (card) => card.isDebit,
+      _ => (_) => false,
+    };
+    if (method != PaymentMethod.creditCard &&
+        method != PaymentMethod.debitCard) {
+      return null;
+    }
+    final cards = _data.cards.where((card) => card.isActive && kind(card));
+    if (cards.any((card) => card.id == current)) return current;
+    return cards.firstOrNull?.id;
+  }
+
+  /// Why [accountId]/[cardId] can't be saved with [method], or null when
+  /// they match (e.g. 現金 must draw on an asset account, never a card).
+  String? paymentSourceError(
+    PaymentMethod method, {
+    String? accountId,
+    String? cardId,
+  }) {
+    final card = _data.cards.where((item) => item.id == cardId).firstOrNull;
+    switch (method) {
+      case PaymentMethod.creditCard:
+        return card != null && card.isCredit ? null : '請選擇信用卡';
+      case PaymentMethod.debitCard:
+        return card != null && card.isDebit ? null : '請選擇金融卡';
+      case PaymentMethod.telecomBill:
+        return null;
+      default:
+        return activeAssetAccounts.any((item) => item.id == accountId)
+            ? null
+            : '請選擇付款帳戶';
+    }
   }
 
   Account? accountById(String? id) =>
@@ -689,6 +772,10 @@ class LedgerQueries {
 
   CardBillStatus billStatus(CardBill bill, {DateTime? now}) {
     final paid = paidBillMinor(bill);
+    // A bill whose amount is 0 (no charges, all refunded, or a statement of
+    // 0) has nothing to settle -- it was never "paid off", so don't label it
+    // 已繳清 before anything has actually been paid.
+    if (billAmount(bill) == 0 && paid == 0) return CardBillStatus.noPayment;
     if (outstandingBillMinor(bill) == 0) return CardBillStatus.paid;
     if (bill.autoDebitState == CardBillAutoDebitState.failed) {
       return CardBillStatus.debitFailed;
@@ -711,6 +798,21 @@ class LedgerQueries {
     return days >= 0 && days <= 3
         ? CardBillStatus.debitSoon
         : CardBillStatus.unpaid;
+  }
+
+  /// Days past the due date, or null unless [billStatus] itself says
+  /// 已逾期 — a paid (or nothing-to-pay) bill is never overdue, however old
+  /// its due date. The bill card and the 已逾期 filter both read this.
+  int? billOverdueDays(CardBill bill, {DateTime? now}) {
+    if (billStatus(bill, now: now) != CardBillStatus.overdue) return null;
+    final instant = now ?? DateTime.now();
+    final today = DateTime(instant.year, instant.month, instant.day);
+    final due = DateTime(
+      bill.dueDate.year,
+      bill.dueDate.month,
+      bill.dueDate.day,
+    );
+    return today.difference(due).inDays;
   }
 
   ({DateTime closingDate, DateTime dueDate, DateTime autoDebitDate})
@@ -818,21 +920,54 @@ class LedgerQueries {
   // ---------------------------------------------------------------------
 
   int get currentMonthExpenseMinor {
+    final (from, until) = _currentMonthRange();
+    return expenseTotalMinor(from: from, until: until);
+  }
+
+  (DateTime, DateTime) _currentMonthRange() {
     final now = DateTime.now();
+    return (DateTime(now.year, now.month), DateTime(now.year, now.month + 1));
+  }
+
+  static bool _inRange(DateTime date, DateTime? from, DateTime? until) =>
+      (from == null || !date.isBefore(from)) &&
+      (until == null || date.isBefore(until));
+
+  /// Spending (expenses in spending categories plus the user's own share of
+  /// 代訂 orders) dated in [from, until); either end may be open. The
+  /// 帳務 page's summary uses this with its selected period, 總覽 with the
+  /// current month.
+  int expenseTotalMinor({DateTime? from, DateTime? until}) {
     final expenses = _data.expenses
         .where(
           (item) =>
-              item.date.year == now.year &&
-              item.date.month == now.month &&
+              _inRange(item.date, from, until) &&
               isSpendingCategory(item.category),
         )
         .fold(0, (sum, item) => sum + item.amountMinor);
     final orders = _data.orders
-        .where(
-          (item) => item.date.year == now.year && item.date.month == now.month,
-        )
+        .where((item) => _inRange(item.date, from, until))
         .fold(0, (sum, item) => sum + item.selfExpenseMinor);
     return expenses + orders;
+  }
+
+  int expenseTotalDefaultMinor({DateTime? from, DateTime? until}) =>
+      convertToDefault(expenseTotalMinor(from: from, until: until), 'TWD') ??
+      0;
+
+  /// Income dated in [from, until), converted to the default currency.
+  int incomeTotalDefaultMinor({DateTime? from, DateTime? until}) {
+    var total = 0;
+    for (final income in _data.incomes.where(
+      (item) => _inRange(item.date, from, until),
+    )) {
+      final currency =
+          accountById(income.accountId)?.currency ??
+          _data.settings.defaultCurrency;
+      final converted = convertToDefault(income.amountMinor, currency);
+      if (converted != null) total += converted;
+    }
+    return total;
   }
 
   int get currentMonthCollectionResultMinor {
@@ -871,18 +1006,8 @@ class LedgerQueries {
       convertToDefault(currentMonthExpenseMinor, 'TWD') ?? 0;
 
   int get currentMonthIncomeDefaultMinor {
-    final now = DateTime.now();
-    var total = 0;
-    for (final income in _data.incomes.where(
-      (item) => item.date.year == now.year && item.date.month == now.month,
-    )) {
-      final currency =
-          accountById(income.accountId)?.currency ??
-          _data.settings.defaultCurrency;
-      final converted = convertToDefault(income.amountMinor, currency);
-      if (converted != null) total += converted;
-    }
-    return total;
+    final (from, until) = _currentMonthRange();
+    return incomeTotalDefaultMinor(from: from, until: until);
   }
 
   int get currentMonthBalanceDefaultMinor =>
@@ -933,19 +1058,7 @@ class LedgerQueries {
         .toSet();
   }
 
-  int get depositTotalMinor {
-    var total = 0;
-    for (final account in _data.accounts.where(
-      (item) => item.kind == FinancialAccountKind.asset,
-    )) {
-      final converted = convertToDefault(
-        accountBalance(account.id),
-        account.currency,
-      );
-      if (converted != null) total += converted;
-    }
-    return total;
-  }
+  int get depositTotalMinor => netWorthBreakdown.depositTotalMinor;
 
   Map<String, Holding> get holdings {
     final data = _data;
@@ -1035,18 +1148,48 @@ class LedgerQueries {
     }
   }
 
-  int get investmentValueMinor {
-    var total = 0;
-    for (final product in _data.products) {
+  int get investmentValueMinor => netWorthBreakdown.investmentValueMinor;
+
+  /// The live 淨資產 and its parts — the single source every page (總覽、
+  /// 資產、財務報表) reads, so they can never disagree. Memoized per
+  /// [AppData] snapshot like [holdings].
+  NetWorthBreakdown get netWorthBreakdown {
+    final data = _data;
+    final cached = _netWorthCache;
+    if (cached != null && identical(_netWorthFor, data)) return cached;
+    final accounts = <NetWorthLine>[];
+    for (final account in data.accounts.where(
+      (item) => item.kind == FinancialAccountKind.asset,
+    )) {
+      final converted = convertToDefault(
+        accountBalance(account.id),
+        account.currency,
+      );
+      if (converted == null || converted == 0) continue;
+      accounts.add(NetWorthLine(label: account.name, amountMinor: converted));
+    }
+    final investments = <NetWorthLine>[];
+    for (final product in data.products) {
       final holding = holdings[product.id];
-      if (holding == null) continue;
+      if (holding == null || holding.quantityMicros <= 0) continue;
       final value =
           (holding.quantityMicros * product.currentPriceMinor / 1000000)
               .round();
       final converted = convertToDefault(value, product.currency);
-      if (converted != null) total += converted;
+      if (converted == null || converted == 0) continue;
+      investments.add(
+        NetWorthLine(label: product.name, amountMinor: converted),
+      );
     }
-    return total;
+    final result = NetWorthBreakdown(
+      accounts: accounts,
+      investments: investments,
+      receivablesMinor: receivablesDefaultMinor,
+      cardLiabilityMinor: pendingCardDefaultMinor,
+      telecomLiabilityMinor: pendingTelecomDefaultMinor,
+    );
+    _netWorthFor = data;
+    return _netWorthCache = result;
   }
 
   /// Month-end investment value vs. cost basis for the last [months] months,
@@ -1066,10 +1209,8 @@ class LedgerQueries {
     );
   }
 
-  int get totalAssetsMinor =>
-      depositTotalMinor + investmentValueMinor + receivablesDefaultMinor;
-  int get netWorthMinor =>
-      totalAssetsMinor - pendingCardDefaultMinor - pendingTelecomDefaultMinor;
+  int get totalAssetsMinor => netWorthBreakdown.totalAssetsMinor;
+  int get netWorthMinor => netWorthBreakdown.netWorthMinor;
 
   List<ReminderItem> get reminders {
     if (!_data.settings.remindersEnabled) return const [];

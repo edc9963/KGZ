@@ -58,12 +58,16 @@ class SupabaseFinanceRepository implements FinanceRepository {
 
       final migrationResolved =
           _migrationKey != null && _preferences.getBool(_migrationKey!) == true;
-      _localCandidate =
-          !migrationResolved && cached != null && hasFinanceData(cached)
-          ? cached
-          : null;
+      _localCandidate = localMigrationCandidate(
+        cached: cached,
+        cloud: _cloudData,
+        migrationResolved: migrationResolved,
+      );
 
       if (_localCandidate == null) {
+        // From here on the cache only mirrors the cloud, so it must never be
+        // offered as "本機資料" again.
+        await _markMigrationResolved();
         await _writeCache(_cloudData);
       }
       return _snapshot();
@@ -273,6 +277,76 @@ AppData rewriteFinanceUserIds(AppData data, String userId) {
     }
   }
   return AppData.fromJson(json);
+}
+
+/// The local copy the user still has to decide about after a cloud load, or
+/// null when there is nothing to ask: no local data, the choice was already
+/// made on this browser, or every local record already exists in the cloud
+/// unchanged — typically because the cache is just the copy of the cloud
+/// this browser wrote on its previous visit. Asking in that last case used to
+/// block 總覽 with 「選擇資料合併方式」 on every re-login.
+AppData? localMigrationCandidate({
+  required AppData? cached,
+  required AppData cloud,
+  required bool migrationResolved,
+}) {
+  if (migrationResolved || cached == null || !hasFinanceData(cached)) {
+    return null;
+  }
+  if (compareFinanceData(cloud, cached).isSubsetOfCloud) return null;
+  return cached;
+}
+
+/// How a browser's local copy differs from the cloud, record by record.
+class FinanceDataDiff {
+  const FinanceDataDiff({required this.localOnly, required this.conflicts});
+
+  /// Records only the local copy has (would be added by 安全合併).
+  final int localOnly;
+
+  /// Records with the same ID on both sides but different content (安全合併
+  /// keeps the cloud version).
+  final int conflicts;
+
+  bool get isSubsetOfCloud => localOnly == 0 && conflicts == 0;
+}
+
+/// Compares every record collection of [local] against [cloud] by ID.
+/// Owner IDs are ignored (the cache may predate the signed-in user ID), and
+/// settings are left to [mergeFinanceData]'s own rules.
+FinanceDataDiff compareFinanceData(AppData cloud, AppData local) {
+  final cloudJson = cloud.toJson();
+  final localJson = local.toJson();
+  var localOnly = 0;
+  var conflicts = 0;
+  String keyOf(String collection, Map<String, dynamic> item) =>
+      collection == 'investmentPriceHistory'
+      ? '${item['productId']}/${item['date'].toString().substring(0, 10)}'
+      : '${item['id']}';
+  String contentOf(Map<String, dynamic> item) =>
+      jsonEncode(Map<String, dynamic>.from(item)..remove('userId'));
+  for (final entry in localJson.entries) {
+    final localItems = entry.value;
+    if (localItems is! List || localItems.isEmpty) continue;
+    final cloudItems = cloudJson[entry.key];
+    final cloudByKey = <String, String>{
+      if (cloudItems is List)
+        for (final item in cloudItems.whereType<Map>())
+          keyOf(entry.key, Map<String, dynamic>.from(item)): contentOf(
+            Map<String, dynamic>.from(item),
+          ),
+    };
+    for (final raw in localItems.whereType<Map>()) {
+      final item = Map<String, dynamic>.from(raw);
+      final match = cloudByKey[keyOf(entry.key, item)];
+      if (match == null) {
+        localOnly += 1;
+      } else if (match != contentOf(item)) {
+        conflicts += 1;
+      }
+    }
+  }
+  return FinanceDataDiff(localOnly: localOnly, conflicts: conflicts);
 }
 
 AppData mergeFinanceData(AppData cloud, AppData local) => AppData(

@@ -56,12 +56,12 @@ ThemeData buildAppTheme(Brightness brightness) {
             titleLarge: const TextStyle(fontSize: 20, height: 1.35),
             titleMedium: const TextStyle(fontSize: 16, height: 1.4),
             bodyLarge: const TextStyle(fontSize: 16, height: 1.55),
-            bodyMedium: const TextStyle(fontSize: 15, height: 1.5),
-            bodySmall: const TextStyle(fontSize: 13, height: 1.45),
+            bodyMedium: const TextStyle(fontSize: AppFontSize.body, height: 1.5),
+            bodySmall: const TextStyle(fontSize: AppFontSize.small, height: 1.45),
           );
-  const fieldRadius = BorderRadius.all(Radius.circular(14));
+  const fieldRadius = BorderRadius.all(Radius.circular(AppRadius.md));
   const buttonShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.all(Radius.circular(16)),
+    borderRadius: BorderRadius.all(Radius.circular(AppRadius.md)),
   );
   WidgetStateProperty<Color?> selectedFill(Color on, Color off) =>
       WidgetStateProperty.resolveWith(
@@ -86,7 +86,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       margin: EdgeInsets.zero,
       color: colors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(20)),
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.lg)),
         side: brightness == Brightness.dark
             ? BorderSide(color: colors.border)
             : BorderSide.none,
@@ -95,7 +95,7 @@ ThemeData buildAppTheme(Brightness brightness) {
     listTileTheme: ListTileThemeData(
       iconColor: colors.textMuted,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(18)),
+        borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -141,7 +141,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       indicatorColor: colors.accentPale,
       surfaceTintColor: Colors.transparent,
       indicatorShape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(12)),
+        borderRadius: BorderRadius.all(Radius.circular(AppRadius.md)),
       ),
       iconTheme: WidgetStateProperty.resolveWith(
         (states) => IconThemeData(
@@ -153,7 +153,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
           fontFamily: _font,
-          fontSize: 12,
+          fontSize: AppFontSize.caption,
           fontWeight: states.contains(WidgetState.selected)
               ? FontWeight.w800
               : FontWeight.w500,
@@ -183,14 +183,14 @@ ThemeData buildAppTheme(Brightness brightness) {
       backgroundColor: colors.background,
       surfaceTintColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(24)),
+        borderRadius: BorderRadius.all(Radius.circular(AppRadius.xl)),
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: colors.background,
       surfaceTintColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
@@ -247,7 +247,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       style: ButtonStyle(
         shape: const WidgetStatePropertyAll(
           RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(12)),
+            borderRadius: BorderRadius.all(Radius.circular(AppRadius.md)),
           ),
         ),
         backgroundColor: selectedFill(colors.selection, colors.surface),
@@ -265,7 +265,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       secondarySelectedColor: colors.primary,
       labelStyle: TextStyle(fontFamily: _font, color: colors.text),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(999)),
+        borderRadius: BorderRadius.all(Radius.circular(AppRadius.pill)),
       ),
       side: BorderSide(color: colors.border),
     ),
@@ -279,7 +279,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       checkColor: WidgetStatePropertyAll(colors.onPrimary),
       side: BorderSide(color: colors.textMuted, width: 1.5),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(6)),
+        borderRadius: BorderRadius.all(Radius.circular(AppRadius.xs)),
       ),
     ),
     radioTheme: RadioThemeData(
@@ -294,7 +294,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       unselectedLabelColor: colors.textMuted,
       indicator: BoxDecoration(
         color: colors.selection,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       indicatorSize: TabBarIndicatorSize.tab,
       dividerColor: Colors.transparent,
@@ -310,7 +310,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       contentTextStyle: TextStyle(fontFamily: _font, color: colors.background),
       actionTextColor: colors.primary,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(14)),
+        borderRadius: BorderRadius.all(Radius.circular(AppRadius.md)),
       ),
     ),
   );

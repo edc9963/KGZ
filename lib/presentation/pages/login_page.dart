@@ -97,7 +97,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     height: 1.25,
                                   ),
                             ),
-                            const SizedBox(height: 18),
+                            const SizedBox(height: AppGap.lg),
                             const Text(
                               '記帳、資產與代訂，一目了然。',
                               style: TextStyle(fontSize: 17, height: 1.7),
@@ -121,47 +121,47 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               style: Theme.of(context).textTheme.headlineMedium
                                   ?.copyWith(fontWeight: FontWeight.w900),
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: AppGap.md),
                             Text(
                               '登入後查看你的財務總覽',
                               style: TextStyle(color: context.colors.textMuted),
                             ),
                             if (widget.startupError case final error?) ...[
-                              const SizedBox(height: 12),
+                              const SizedBox(height: AppGap.md),
                               Text(
                                 error,
                                 style: const TextStyle(
                                   color: Colors.redAccent,
-                                  fontSize: 13,
+                                  fontSize: AppFontSize.small,
                                   height: 1.45,
                                 ),
                               ),
                             ],
                             if (widget.autoSignIn && _autoSignInStarted) ...[
-                              const SizedBox(height: 12),
+                              const SizedBox(height: AppGap.md),
                               Text(
                                 '正在透過 LINE 登入，未完成時可點下方重試。',
                                 style: TextStyle(
                                   color: context.colors.textMuted,
-                                  fontSize: 13,
+                                  fontSize: AppFontSize.small,
                                   height: 1.45,
                                 ),
                               ),
                             ],
                             if (widget.standaloneMode) ...[
-                              const SizedBox(height: 12),
+                              const SizedBox(height: AppGap.md),
                               Text(
                                 'LINE 授權完成後，系統可能改用一般瀏覽器開啟。'
                                 '看到登入完成提示後，可回到已安裝的快記帳；'
                                 '若安裝版未同步登入，請在該瀏覽器繼續使用。',
                                 style: TextStyle(
                                   color: context.colors.textMuted,
-                                  fontSize: 13,
+                                  fontSize: AppFontSize.small,
                                   height: 1.45,
                                 ),
                               ),
                             ],
-                            const SizedBox(height: 32),
+                            const SizedBox(height: AppGap.xxxl),
                             // LINE's brand button keeps LINE's own green
                             // (brand guidelines), so it's drawn on
                             // FTappable instead of a themed FButton.
@@ -180,7 +180,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                               AppColors.lineGreen,
                                             )
                                           : AppColors.lineGreen,
-                                      borderRadius: BorderRadius.circular(14),
+                                      borderRadius: BorderRadius.circular(AppRadius.md),
                                     ),
                                     child: child,
                                   ),
@@ -203,7 +203,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                             Icons.chat_bubble_rounded,
                                             color: Colors.white,
                                           ),
-                                          SizedBox(width: 10),
+                                          SizedBox(width: AppGap.md),
                                           Text(
                                             '使用 LINE 登入',
                                             style: TextStyle(

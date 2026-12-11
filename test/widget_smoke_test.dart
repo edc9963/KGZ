@@ -650,6 +650,106 @@ void main() {
     expect(find.text('略過本機資料'), findsOneWidget);
   });
 
+  for (final route in ['/cards', '/reports', '/settings']) {
+    testWidgets('opening $route directly stays on $route after sign-in restore', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = await _makeStore(
+        auth: _WidgetAuth()..signedIn = true,
+        finance: _WidgetFinance(),
+      );
+      final themeModeController = await _makeThemeModeController();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appStoreProvider.overrideWith((ref) => store),
+            themeModeControllerProvider.overrideWith(
+              (ref) => themeModeController,
+            ),
+          ],
+          child: QuickLedgerApp(
+            store: store,
+            themeModeController: themeModeController,
+            launchLocation: route,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final router = GoRouter.of(tester.element(find.byType(Navigator).first));
+      expect(router.state.uri.path, route);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('cancelling ?create=expense returns the URL to /expenses', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final store = await _makeStore(
+      auth: _WidgetAuth()..signedIn = true,
+      finance: _WidgetFinance(),
+    );
+    final themeModeController = await _makeThemeModeController();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appStoreProvider.overrideWith((ref) => store),
+          themeModeControllerProvider.overrideWith(
+            (ref) => themeModeController,
+          ),
+        ],
+        child: QuickLedgerApp(
+          store: store,
+          themeModeController: themeModeController,
+          launchLocation: '/expenses?create=expense',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('新增消費'), findsWidgets);
+    await tester.tap(find.widgetWithText(FButton, '取消'));
+    await tester.pumpAndSettle();
+    final router = GoRouter.of(tester.element(find.byType(Navigator).first));
+    expect(router.state.uri.toString(), '/expenses');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a signed-out deep link goes to login and keeps the target', (
+    tester,
+  ) async {
+    final store = await _makeStore(
+      auth: _WidgetAuth()..signedIn = false,
+      finance: _WidgetFinance(),
+    );
+    final themeModeController = await _makeThemeModeController();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appStoreProvider.overrideWith((ref) => store),
+          themeModeControllerProvider.overrideWith(
+            (ref) => themeModeController,
+          ),
+        ],
+        child: QuickLedgerApp(
+          store: store,
+          themeModeController: themeModeController,
+          launchLocation: '/reports',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final router = GoRouter.of(tester.element(find.byType(Navigator).first));
+    expect(router.state.uri.path, '/login');
+    expect(router.state.uri.queryParameters['next'], '/reports');
+  });
+
   testWidgets('merge action immediately shows progress feedback', (
     tester,
   ) async {
@@ -1756,7 +1856,8 @@ void main() {
         ),
       );
       expect(find.text('財務總覽'), findsOneWidget);
-      expect(find.text('本月收入'), findsOneWidget);
+      expect(find.text('日均支出'), findsOneWidget);
+      expect(find.text('月底預估支出'), findsOneWidget);
       expect(find.text('信用卡待繳'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -1851,8 +1952,8 @@ void main() {
     final store = await _makeStore();
     final routes = <String, String>{
       '淨資產': '/reports',
-      '本月收入': '/expenses',
-      '本月支出': '/expenses',
+      '日均支出': '/expenses',
+      '月底預估支出': '/reports',
       '信用卡待繳': '/cards',
       '存款合計': '/accounts',
       '投資現值': '/investments',
@@ -1997,6 +2098,236 @@ void main() {
     expect(find.text('新增消費'), findsWidgets);
     expect(find.text('請先到固定支出設定電信月租與扣款帳號'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('switching 信用卡 → 現金 re-picks the payment account', (
+    tester,
+  ) async {
+    final now = DateTime(2026, 8, 7);
+    Account account(String id, String name, String type) => Account(
+      id: id,
+      userId: 'user',
+      name: name,
+      institution: '',
+      type: type,
+      currency: 'TWD',
+      openingBalanceMinor: 100000,
+      isActive: true,
+      note: '',
+      createdAt: now,
+      updatedAt: now,
+    );
+    final store = await _makeStore(
+      auth: _WidgetAuth()..signedIn = true,
+      finance: _WidgetFinance(
+        data: AppData(
+          settings: const UserSettings(
+            defaultPaymentMethod: PaymentMethod.creditCard,
+          ),
+          accounts: [
+            account('bank', '薪轉帳戶', '銀行帳戶'),
+            account(systemCashAccountId, '現金', '現金'),
+          ],
+          cards: const [
+            CreditCard(
+              id: 'card',
+              userId: 'user',
+              name: '玫瑰卡',
+              bank: '台新',
+              lastFour: '1234',
+              closingDay: 15,
+              dueDay: 28,
+              autoDebitDay: 28,
+              debitAccountId: 'bank',
+              isActive: true,
+              note: '',
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appStoreProvider.overrideWith((ref) => store)],
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          builder: kgzForuiBuilder,
+          home: const Scaffold(
+            body: SingleChildScrollView(child: ExpensesPage(createOnOpen: true)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('玫瑰卡 •1234'), findsOneWidget);
+    // Nothing filled in yet: 儲存 is disabled rather than merely failing.
+    expect(
+      tester.widget<FButton>(find.widgetWithText(FButton, '儲存')).onPress,
+      isNull,
+    );
+
+    await tester.tap(find.byType(KgzSelect<PaymentMethod>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('現金').last);
+    await tester.pumpAndSettle();
+
+    // The card is gone and the account field shows the cash wallet.
+    expect(find.text('玫瑰卡 •1234'), findsNothing);
+    expect(find.text('付款帳戶'), findsOneWidget);
+    final accountSelect = tester.widget<KgzSelect<String>>(
+      find.byType(KgzSelect<String>).last,
+    );
+    expect(accountSelect.value, systemCashAccountId);
+
+    await tester.enterText(find.widgetWithText(FTextFormField, '消費項目'), '早餐');
+    await enterMoneyFieldValue(
+      tester,
+      find.widgetWithText(FTextFormField, '金額'),
+      '80',
+    );
+    await tester.tap(find.widgetWithText(FButton, '儲存'));
+    await tester.pumpAndSettle();
+
+    final saved = store.data.expenses.single;
+    expect(saved.paymentMethod, PaymentMethod.cash);
+    expect(saved.accountId, systemCashAccountId);
+    expect(saved.cardId, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('上月 filter moves the summary and chart with the list', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final now = DateTime.now();
+    final lastMonth = DateTime(now.year, now.month - 1, 10);
+    Expense expense(String id, String item, DateTime date, int amount) =>
+        Expense(
+          id: id,
+          userId: 'user',
+          date: date,
+          amountMinor: amount,
+          paymentMethod: PaymentMethod.cash,
+          item: item,
+          category: '餐飲',
+          accountId: systemCashAccountId,
+          merchant: '',
+          note: '',
+          isNecessary: true,
+        );
+    final store = await _makeStore(
+      auth: _WidgetAuth()..signedIn = true,
+      finance: _WidgetFinance(
+        data: AppData(
+          accounts: [
+            Account(
+              id: systemCashAccountId,
+              userId: 'user',
+              name: '現金',
+              institution: '',
+              type: '現金',
+              currency: 'TWD',
+              openingBalanceMinor: 0,
+              isActive: true,
+              note: '',
+              createdAt: DateTime(2026, 1, 1),
+              updatedAt: DateTime(2026, 1, 1),
+            ),
+          ],
+          expenses: [
+            expense('this', '本月午餐', now, 12300),
+            expense('last', '上月晚餐', lastMonth, 45600),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appStoreProvider.overrideWith((ref) => store)],
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          builder: kgzForuiBuilder,
+          home: const Scaffold(
+            body: SingleChildScrollView(child: ExpensesPage()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('本月支出'), findsOneWidget);
+    expect(find.text('本月午餐'), findsOneWidget);
+    expect(find.text('上月晚餐'), findsNothing);
+
+    await tester.tap(find.widgetWithText(FButton, '篩選'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('上月').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FButton, '完成'));
+    await tester.pumpAndSettle();
+
+    // List, summary cards and chart all describe last month now.
+    expect(find.text('上月晚餐'), findsOneWidget);
+    expect(find.text('本月午餐'), findsNothing);
+    expect(find.text('上月支出'), findsOneWidget);
+    expect(find.text('上月結餘'), findsOneWidget);
+    expect(find.text('上月支出分類'), findsOneWidget);
+    expect(find.text('本月支出'), findsNothing);
+    expect(find.text(r'NT$456'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a search with no results says so and shows the keyword', (
+    tester,
+  ) async {
+    final store = await _makeStore(
+      auth: _WidgetAuth()..signedIn = true,
+      finance: _WidgetFinance(
+        data: AppData(
+          expenses: [
+            Expense(
+              id: 'lunch',
+              userId: 'user',
+              date: DateTime.now(),
+              amountMinor: 12000,
+              paymentMethod: PaymentMethod.cash,
+              item: '午餐',
+              category: '餐飲',
+              merchant: '',
+              note: '',
+              isNecessary: true,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appStoreProvider.overrideWith((ref) => store)],
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          builder: kgzForuiBuilder,
+          home: const Scaffold(
+            body: SingleChildScrollView(child: ExpensesPage()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('午餐'), findsWidgets);
+    await tester.enterText(find.byType(TextField).first, '不存在的關鍵字');
+    await tester.pumpAndSettle();
+    expect(find.text('找不到符合搜尋的交易'), findsOneWidget);
+    expect(find.textContaining('「不存在的關鍵字」'), findsOneWidget);
+    expect(find.text('沒有符合條件的收支'), findsNothing);
+
+    await tester.ensureVisible(find.widgetWithText(FButton, '清除搜尋'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FButton, '清除搜尋'));
+    await tester.pumpAndSettle();
+    expect(find.text('午餐'), findsWidgets);
   });
 
   testWidgets('income editor saves into the selected account', (tester) async {

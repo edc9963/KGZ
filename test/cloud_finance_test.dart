@@ -71,6 +71,61 @@ void main() {
     expect(merged.investmentPriceHistory, hasLength(2));
   });
 
+  group('initial migration prompt', () {
+    final now = DateTime.utc(2026, 7, 30);
+    final cloud = AppData(
+      accounts: [_account('a', 'A', now), _account('b', 'B', now)],
+      incomes: [_income('i', 'salary', now)],
+    );
+
+    test('a cache that mirrors the cloud never asks again', () {
+      // Same records, even with another owner ID (re-login / new browser).
+      final mirror = rewriteFinanceUserIds(cloud, 'signed-in-user');
+      expect(
+        localMigrationCandidate(
+          cached: mirror,
+          cloud: cloud,
+          migrationResolved: false,
+        ),
+        isNull,
+      );
+      // An older, smaller copy of the cloud is also nothing to decide.
+      expect(
+        localMigrationCandidate(
+          cached: AppData(accounts: [_account('a', 'A', now)]),
+          cloud: cloud,
+          migrationResolved: false,
+        ),
+        isNull,
+      );
+    });
+
+    test('only real differences ask, and are counted', () {
+      final changed = AppData(
+        accounts: [_account('a', 'A renamed', now), _account('c', 'C', now)],
+      );
+      expect(
+        localMigrationCandidate(
+          cached: changed,
+          cloud: cloud,
+          migrationResolved: false,
+        ),
+        same(changed),
+      );
+      final diff = compareFinanceData(cloud, changed);
+      expect(diff.localOnly, 1);
+      expect(diff.conflicts, 1);
+      expect(
+        localMigrationCandidate(
+          cached: changed,
+          cloud: cloud,
+          migrationResolved: true,
+        ),
+        isNull,
+      );
+    });
+  });
+
   test('rewriting ownership preserves ids including demo ids', () {
     final now = DateTime.utc(2026, 7, 30);
     final source = AppData(

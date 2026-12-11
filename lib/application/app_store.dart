@@ -6,6 +6,7 @@ import '../data/repositories.dart';
 import '../data/ocr_models.dart';
 import '../domain/financial_reports.dart';
 import '../domain/models.dart';
+import '../domain/net_worth.dart';
 import 'stores/accounts_manager.dart';
 import 'stores/cards_manager.dart';
 import 'stores/categories_manager.dart';
@@ -43,12 +44,14 @@ class AppStore extends ChangeNotifier {
     PublicCollectionRepository? publicCollectionRepository,
     MarketDataRepository? marketDataRepository,
     CaptureSetupRepository? captureSetupRepository,
+    CardStatementRepository? cardStatementRepository,
     Uuid uuid = const Uuid(),
   }) : _auth = authRepository,
        _finance = financeRepository,
        _orderImport = orderImportRepository,
        _publicCollection = publicCollectionRepository,
        captureSetup = captureSetupRepository,
+       cardStatements = cardStatementRepository,
        _uuid = uuid {
     ledger = LedgerQueries(() => data);
     marketData = MarketDataManager(this, marketDataRepository);
@@ -69,6 +72,10 @@ class AppStore extends ChangeNotifier {
 
   /// 自動記帳 token and status for Settings; null without a cloud backend.
   final CaptureSetupRepository? captureSetup;
+
+  /// Credit-card e-statements read from Gmail, shown on the bills page;
+  /// null without a cloud backend.
+  final CardStatementRepository? cardStatements;
   final Uuid _uuid;
   StreamSubscription<bool>? _authSubscription;
 
@@ -430,6 +437,15 @@ class AppStore extends ChangeNotifier {
 
   List<Account> get bankTransferAccounts => ledger.bankTransferAccounts;
   List<Account> get activeAssetAccounts => ledger.activeAssetAccounts;
+  String? defaultAccountFor(PaymentMethod method, {String? current}) =>
+      ledger.defaultAccountFor(method, current: current);
+  String? defaultCardFor(PaymentMethod method, {String? current}) =>
+      ledger.defaultCardFor(method, current: current);
+  String? paymentSourceError(
+    PaymentMethod method, {
+    String? accountId,
+    String? cardId,
+  }) => ledger.paymentSourceError(method, accountId: accountId, cardId: cardId);
   String get lastCollectionMethod => ledger.lastCollectionMethod;
   ({String method, String? accountId})? collectionPreferenceForMember(
     String name,
@@ -482,6 +498,8 @@ class AppStore extends ChangeNotifier {
   int outstandingBillMinor(CardBill bill) => ledger.outstandingBillMinor(bill);
   CardBillStatus billStatus(CardBill bill, {DateTime? now}) =>
       ledger.billStatus(bill, now: now);
+  int? billOverdueDays(CardBill bill, {DateTime? now}) =>
+      ledger.billOverdueDays(bill, now: now);
   ({DateTime closingDate, DateTime dueDate, DateTime autoDebitDate})
   cardBillingDates(CreditCard card, int year, int month) =>
       ledger.cardBillingDates(card, year, month);
@@ -522,6 +540,11 @@ class AppStore extends ChangeNotifier {
       ledger.investmentTrend(months: months);
   int get totalAssetsMinor => ledger.totalAssetsMinor;
   int get netWorthMinor => ledger.netWorthMinor;
+  int expenseTotalDefaultMinor({DateTime? from, DateTime? until}) =>
+      ledger.expenseTotalDefaultMinor(from: from, until: until);
+  int incomeTotalDefaultMinor({DateTime? from, DateTime? until}) =>
+      ledger.incomeTotalDefaultMinor(from: from, until: until);
+  NetWorthBreakdown get netWorthBreakdown => ledger.netWorthBreakdown;
   List<ReminderItem> get reminders => ledger.reminders;
 
   // ---------------------------------------------------------------------

@@ -112,7 +112,7 @@ class _InvestmentChartsState extends ConsumerState<InvestmentCharts> {
           child: Row(
             children: [
               Icon(Icons.insights_outlined, color: context.colors.textMuted),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppGap.md),
               Expanded(
                 child: Text(
                   '尚無持股可分析，建立庫存並設定目前價格後會顯示圖表。',
@@ -138,11 +138,11 @@ class _InvestmentChartsState extends ConsumerState<InvestmentCharts> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(child: allocation),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: AppGap.lg),
                   Expanded(child: profit),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppGap.lg),
               trendCard,
             ],
           );
@@ -150,9 +150,9 @@ class _InvestmentChartsState extends ConsumerState<InvestmentCharts> {
         return Column(
           children: [
             allocation,
-            const SizedBox(height: 16),
+            const SizedBox(height: AppGap.lg),
             profit,
-            const SizedBox(height: 16),
+            const SizedBox(height: AppGap.lg),
             trendCard,
           ],
         );
@@ -220,7 +220,7 @@ class _InvestmentChartsState extends ConsumerState<InvestmentCharts> {
               titleStyle: TextStyle(
                 color: pieLabelColor(colorAt(i)),
                 fontWeight: FontWeight.w800,
-                fontSize: 12,
+                fontSize: AppFontSize.caption,
               ),
             ),
         ],
@@ -238,7 +238,7 @@ class _InvestmentChartsState extends ConsumerState<InvestmentCharts> {
               shape: BoxShape.circle,
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppGap.sm),
           Expanded(
             child: Text(
               slices[i].label,
@@ -252,7 +252,7 @@ class _InvestmentChartsState extends ConsumerState<InvestmentCharts> {
             '${(slices[i].amountMinor / total * 100).toStringAsFixed(1)}%',
             style: TextStyle(color: context.colors.textMuted),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppGap.md),
           Text(
             compactMoneyText(
               slices[i].amountMinor,
@@ -272,7 +272,7 @@ class _InvestmentChartsState extends ConsumerState<InvestmentCharts> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _title('持股配置'),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppGap.lg),
             if (total <= 0)
               SizedBox(
                 height: 120,
@@ -293,7 +293,7 @@ class _InvestmentChartsState extends ConsumerState<InvestmentCharts> {
                     // that without a full-circle chart.
                     if (slices.length > 1) ...[
                       SizedBox(height: _pieHeight, child: chart),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: AppGap.md),
                     ],
                     for (var i = 0; i < slices.length; i++) legendRow(i),
                   ],
@@ -340,12 +340,12 @@ class _InvestmentChartsState extends ConsumerState<InvestmentCharts> {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppGap.sm),
             Text(
               '未實現損益（目前市值 − 持有成本）',
               style: TextStyle(color: context.colors.textMuted),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: AppGap.lg),
             Semantics(
               label:
                   '各商品損益：${sorted.map((item) => '${item.product.name} ${moneyText(item.profitMinor, currency: currency, mask: mask)}').join('，')}',
@@ -379,7 +379,7 @@ class _InvestmentChartsState extends ConsumerState<InvestmentCharts> {
                             const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w700,
-                              fontSize: 12,
+                              fontSize: AppFontSize.caption,
                             ),
                           );
                         },
@@ -436,7 +436,7 @@ class _InvestmentChartsState extends ConsumerState<InvestmentCharts> {
                               color: sorted[i].profitMinor >= 0
                                   ? investmentGainColor
                                   : investmentLossColor,
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: BorderRadius.circular(AppRadius.xs),
                             ),
                           ],
                         ),
@@ -484,7 +484,7 @@ class _InvestmentChartsState extends ConsumerState<InvestmentCharts> {
                 : null,
           ),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: AppGap.sm),
         Text(label, style: TextStyle(color: context.colors.textMuted)),
       ],
     );
@@ -513,7 +513,7 @@ class _InvestmentChartsState extends ConsumerState<InvestmentCharts> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppGap.sm),
             Wrap(
               spacing: 16,
               runSpacing: 4,
@@ -529,7 +529,7 @@ class _InvestmentChartsState extends ConsumerState<InvestmentCharts> {
                 ),
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: AppGap.lg),
             Semantics(
               label:
                   '近 $_trendMonths 個月投資市值與成本：${points.map((item) => '${item.month.month} 月 市值 ${moneyText(item.valueMinor, currency: currency, mask: mask)} 成本 ${moneyText(item.costMinor, currency: currency, mask: mask)}').join('，')}',
@@ -557,7 +557,7 @@ class _InvestmentChartsState extends ConsumerState<InvestmentCharts> {
                               const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700,
-                                fontSize: 12,
+                                fontSize: AppFontSize.caption,
                               ),
                             ),
                         ],
@@ -605,7 +605,7 @@ class _InvestmentChartsState extends ConsumerState<InvestmentCharts> {
                               padding: const EdgeInsets.only(top: 8),
                               child: Text(
                                 '${points[index].month.month}月',
-                                style: const TextStyle(fontSize: 11),
+                                style: const TextStyle(fontSize: AppFontSize.micro),
                               ),
                             );
                           },

@@ -90,4 +90,73 @@ void main() {
 
     expect(controller.text, '45');
   });
+
+  group('amount validation', () {
+    test('rejects unreasonable amounts with a message', () {
+      expect(validateMoneyInput(''), '請輸入金額');
+      expect(validateMoneyInput('1.234'), '金額最多兩位小數');
+      expect(validateMoneyInput('-5'), '金額不可為負數');
+      expect(validateMoneyInput('0'), '金額需大於 0');
+      expect(validateMoneyInput('0.00'), '金額需大於 0');
+      expect(validateMoneyInput('123456789012345678901'), '金額過大');
+      expect(validateMoneyInput('.'), '請輸入有效的金額');
+    });
+
+    test('accepts normal amounts, including thousands separators', () {
+      expect(validateMoneyInput('80'), isNull);
+      expect(validateMoneyInput('1,234.5'), isNull);
+      expect(validateMoneyInput('999,999,999,999.99'), isNull);
+      expect(validateMoneyInput('-5', allowNegative: true), isNull);
+      expect(validateMoneyInput('', required: false), isNull);
+    });
+  });
+
+  testWidgets('desktop typing groups thousands and blocks bad input', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    final controller = TextEditingController();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Brightness.light),
+        builder: kgzForuiBuilder,
+        home: Scaffold(
+          body: MoneyField(controller: controller, allowNegative: false),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), '1234567.5');
+    await tester.pump();
+    expect(controller.text, '1,234,567.5');
+    expect(parseMoney(controller.text), 123456750);
+
+    // A third decimal, a minus sign and a 21-digit number are refused.
+    await tester.enterText(find.byType(TextField), '1234567.555');
+    await tester.pump();
+    expect(controller.text, '1,234,567.5');
+    await tester.enterText(find.byType(TextField), '-5');
+    await tester.pump();
+    expect(controller.text, '1,234,567.5');
+    await tester.enterText(find.byType(TextField), '123456789012345678901');
+    await tester.pump();
+    expect(controller.text, '1,234,567.5');
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  test('formatter keeps the caret next to the digit just typed', () {
+    const formatter = MoneyInputFormatter();
+    final result = formatter.formatEditUpdate(
+      const TextEditingValue(
+        text: '123',
+        selection: TextSelection.collapsed(offset: 3),
+      ),
+      const TextEditingValue(
+        text: '1234',
+        selection: TextSelection.collapsed(offset: 4),
+      ),
+    );
+    expect(result.text, '1,234');
+    expect(result.selection.baseOffset, 5);
+  });
 }

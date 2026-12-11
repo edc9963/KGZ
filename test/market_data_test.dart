@@ -6,6 +6,37 @@ import 'package:quick_ledger/data/repositories.dart';
 import 'package:quick_ledger/domain/models.dart';
 
 void main() {
+  group('quote delay hint', () {
+    // 2026-12-11 is a Friday.
+    test('a quote from the latest closed session is current', () {
+      expect(
+        isQuoteStale(DateTime(2026, 12, 10, 14), DateTime(2026, 12, 11, 9)),
+        isFalse,
+      );
+      expect(
+        isQuoteStale(DateTime(2026, 12, 11, 15), DateTime(2026, 12, 11, 16)),
+        isFalse,
+      );
+      // Over the weekend Friday's quote is still the latest.
+      expect(
+        isQuoteStale(DateTime(2026, 12, 11, 15), DateTime(2026, 12, 13, 10)),
+        isFalse,
+      );
+    });
+
+    test('a quote two trading days old is flagged', () {
+      expect(
+        isQuoteStale(DateTime(2026, 12, 9, 15), DateTime(2026, 12, 11, 9)),
+        isTrue,
+      );
+      // After Friday's close, Thursday's quote is behind.
+      expect(
+        isQuoteStale(DateTime(2026, 12, 10, 15), DateTime(2026, 12, 11, 16)),
+        isTrue,
+      );
+    });
+  });
+
   const catalog = [
     MarketInstrument(
       market: 'TWSE',

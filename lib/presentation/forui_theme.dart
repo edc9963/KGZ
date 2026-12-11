@@ -76,10 +76,10 @@ FThemeData buildForuiTheme(Brightness brightness, {bool touch = false}) {
         touch: touch,
       ).copyWith(
         borderRadius: const FBorderRadius(
-          sm: BorderRadius.all(Radius.circular(10)),
-          md: BorderRadius.all(Radius.circular(14)),
-          lg: BorderRadius.all(Radius.circular(20)),
-          xl: BorderRadius.all(Radius.circular(24)),
+          sm: BorderRadius.all(Radius.circular(AppRadius.sm)),
+          md: BorderRadius.all(Radius.circular(AppRadius.md)),
+          lg: BorderRadius.all(Radius.circular(AppRadius.lg)),
+          xl: BorderRadius.all(Radius.circular(AppRadius.xl)),
         ),
       );
 
@@ -97,7 +97,7 @@ FThemeData buildForuiTheme(Brightness brightness, {bool touch = false}) {
       color: kgz.surface,
       shape: RoundedSuperellipseBorder(
         side: isDark ? BorderSide(color: kgz.border) : BorderSide.none,
-        borderRadius: const BorderRadius.all(Radius.circular(20)),
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.lg)),
       ),
       shadows: isDark
           ? const []

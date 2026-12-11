@@ -45,6 +45,86 @@ String dateText(DateTime date) => DateFormat('yyyy/MM/dd').format(date);
 int parseMoney(String text) =>
     ((double.tryParse(text.replaceAll(',', '')) ?? 0) * 100).round();
 
+/// Largest amount a money field accepts: 12 integer digits
+/// (NT\$999,999,999,999.99), far beyond any real record but well inside
+/// the integer minor units the ledger stores.
+const maxMoneyIntegerDigits = 12;
+
+/// Validates an amount typed into a [MoneyField]: required, at most two
+/// decimals, at most [maxMoneyIntegerDigits] integer digits and — unless
+/// [allowZero]/[allowNegative] — greater than zero. Returns the message to
+/// show, or null when the amount is fine.
+String? validateMoneyInput(
+  String? text, {
+  bool required = true,
+  bool allowZero = false,
+  bool allowNegative = false,
+}) {
+  final raw = (text ?? '').replaceAll(',', '').trim();
+  if (raw.isEmpty) return required ? '請輸入金額' : null;
+  final match = RegExp(r'^(-?)(\d*)(?:\.(\d*))?$').firstMatch(raw);
+  if (match == null || '${match[2]}${match[3] ?? ''}'.isEmpty) {
+    return '請輸入有效的金額';
+  }
+  if ((match[3] ?? '').length > 2) return '金額最多兩位小數';
+  final integer = match[2]!.replaceFirst(RegExp(r'^0+(?=\d)'), '');
+  if (integer.length > maxMoneyIntegerDigits) return '金額過大';
+  final minor = parseMoney(raw);
+  if (minor < 0 && !allowNegative) return '金額不可為負數';
+  if (minor == 0 && !allowZero) return '金額需大於 0';
+  return null;
+}
+
+/// Groups the integer part with thousands separators while typing and
+/// refuses edits that would make an invalid amount (a second '.', a '-'
+/// that isn't leading, a third decimal or more than
+/// [maxMoneyIntegerDigits] integer digits). The caret keeps its place
+/// relative to the digits around it.
+class MoneyInputFormatter extends TextInputFormatter {
+  const MoneyInputFormatter({this.allowNegative = true});
+
+  final bool allowNegative;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final raw = newValue.text.replaceAll(',', '');
+    if (raw.isEmpty) return newValue.copyWith(text: '');
+    final match = RegExp(
+      allowNegative ? r'^(-?)(\d*)(\.\d{0,2})?$' : r'^()(\d*)(\.\d{0,2})?$',
+    ).firstMatch(raw);
+    if (match == null) return oldValue;
+    final sign = match[1]!;
+    final integer = match[2]!;
+    final fraction = match[3] ?? '';
+    if (integer.length > maxMoneyIntegerDigits) return oldValue;
+    final grouped = integer.replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (_) => ',',
+    );
+    final text = '$sign$grouped$fraction';
+    // Count the non-comma characters before the caret, then find the same
+    // spot in the regrouped text.
+    final caret = newValue.selection.baseOffset.clamp(0, newValue.text.length);
+    final significant = newValue.text
+        .substring(0, caret)
+        .replaceAll(',', '')
+        .length;
+    var offset = 0;
+    var seen = 0;
+    while (offset < text.length && seen < significant) {
+      if (text[offset] != ',') seen += 1;
+      offset += 1;
+    }
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: offset),
+    );
+  }
+}
+
 double parseQuantity(String text) =>
     double.tryParse(text.replaceAll(',', '')) ?? 0;
 
@@ -106,11 +186,11 @@ class PageHeader extends StatelessWidget {
               'KGZ  /  $crumb',
               style: TextStyle(
                 color: context.colors.textMuted,
-                fontSize: 12,
+                fontSize: AppFontSize.caption,
                 letterSpacing: .4,
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: AppGap.xxs),
           ],
           Text(
             title,
@@ -119,7 +199,7 @@ class PageHeader extends StatelessWidget {
             ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900),
           ),
           if (subtitle?.isNotEmpty == true) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: AppGap.xs),
             Text(
               subtitle!,
               style: Theme.of(
@@ -138,7 +218,7 @@ class PageHeader extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             heading,
-            const SizedBox(height: 14),
+            const SizedBox(height: AppGap.lg),
             Align(alignment: Alignment.centerLeft, child: action!),
           ],
         );
@@ -148,7 +228,7 @@ class PageHeader extends StatelessWidget {
           children: [
             Expanded(child: heading),
             if (action != null && !dock) ...[
-              const SizedBox(width: 16),
+              const SizedBox(width: AppGap.lg),
               Flexible(child: action!),
             ],
           ],
@@ -193,11 +273,11 @@ class EmptyState extends StatelessWidget {
             height: 68,
             decoration: BoxDecoration(
               color: context.colors.accentPale,
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
             child: Icon(icon, size: 32, color: context.colors.accent),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppGap.lg),
           Text(
             title,
             textAlign: TextAlign.center,
@@ -205,13 +285,13 @@ class EmptyState extends StatelessWidget {
               context,
             ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppGap.sm),
           Text(
             message,
             textAlign: TextAlign.center,
             style: TextStyle(color: context.colors.textMuted),
           ),
-          if (action != null) ...[const SizedBox(height: 16), action!],
+          if (action != null) ...[const SizedBox(height: AppGap.lg), action!],
         ],
       ),
     ),
@@ -279,15 +359,15 @@ class SummaryCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: context.colors.textMuted,
-                            fontSize: 13,
+                            fontSize: AppFontSize.small,
                           ),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppGap.sm),
                       DecoratedBox(
                         decoration: BoxDecoration(
                           color: color.withValues(alpha: .12),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
                         ),
                         child: Padding(
                           padding: EdgeInsets.all(compact ? 5 : 6),
@@ -299,7 +379,7 @@ class SummaryCard extends StatelessWidget {
                         ),
                       ),
                       if (onTap != null) ...[
-                        const SizedBox(width: 4),
+                        const SizedBox(width: AppGap.xs),
                         Icon(
                           Icons.chevron_right,
                           size: compact ? 16 : 18,
@@ -318,7 +398,7 @@ class SummaryCard extends StatelessWidget {
                     ),
                   ),
                   if (caption != null) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppGap.sm),
                     Text(
                       caption!,
                       maxLines: 2,
@@ -357,7 +437,7 @@ class CategoryBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: visual.pale,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Text(
         category,
@@ -558,12 +638,12 @@ class _CustomColorDialogState extends State<_CustomColorDialog> {
             onChanged: (s, v) =>
                 _updateFromHsv(_hsv.withSaturation(s).withValue(v)),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppGap.lg),
           _HueSlider(
             hue: _hsv.hue,
             onChanged: (h) => _updateFromHsv(_hsv.withHue(h)),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppGap.lg),
           Row(
             children: [
               Container(
@@ -575,7 +655,7 @@ class _CustomColorDialogState extends State<_CustomColorDialog> {
                   border: Border.all(color: context.colors.border),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppGap.md),
               Expanded(
                 child: FTextField(
                   control: FTextFieldControl.managed(
@@ -656,7 +736,7 @@ class _SaturationValueField extends StatelessWidget {
             height: 160,
             width: double.infinity,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -731,7 +811,7 @@ class _HueSlider extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 child: Container(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(colors: _hueColors),
@@ -746,7 +826,7 @@ class _HueSlider extends StatelessWidget {
                   child: Container(
                     width: 8,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(AppRadius.xs),
                       color: Colors.white,
                       border: Border.all(color: Colors.black26),
                       boxShadow: const [
@@ -961,10 +1041,20 @@ class MoneyField extends StatelessWidget {
     this.keyboardType,
     this.inputFormatters,
     this.textInputAction,
+    this.allowNegative = true,
+    this.autovalidateMode = AutovalidateMode.disabled,
     super.key,
   });
 
   final TextEditingController controller;
+
+  /// Whether a leading '-' may be typed (balance corrections need it;
+  /// expense and income amounts don't).
+  final bool allowNegative;
+
+  /// Pass [AutovalidateMode.onUserInteraction] to show [validator]'s message
+  /// while typing instead of only on save.
+  final AutovalidateMode autovalidateMode;
   final Widget? label;
   final Widget? description;
   final String? hint;
@@ -1074,9 +1164,16 @@ class MoneyField extends StatelessWidget {
                   signed: true,
                 )
           : null,
-      inputFormatters: typing ? [_amountCharacters, ...?inputFormatters] : null,
+      inputFormatters: typing
+          ? [
+              _amountCharacters,
+              MoneyInputFormatter(allowNegative: allowNegative),
+              ...?inputFormatters,
+            ]
+          : null,
       textInputAction: typing ? textInputAction : null,
       validator: validator ?? (_) => null,
+      autovalidateMode: autovalidateMode,
       onTap: typing || readOnly ? null : () => _openCalculator(context),
       prefixBuilder: prefixText == null ? null : fieldPrefixText(prefixText!),
       suffixBuilder: trailing.isEmpty
@@ -1104,7 +1201,7 @@ Future<String?> showMoneyCalculator(
       builder: (context) => DecoratedBox(
         decoration: BoxDecoration(
           color: context.theme.colors.background,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
           border: Border(top: BorderSide(color: context.theme.colors.border)),
         ),
         child: _MoneyCalculatorSheet(initialValue: initialValue),
@@ -1339,8 +1436,11 @@ class _MoneyCalculatorSheetState extends State<_MoneyCalculatorSheet> {
   }
 
   Widget _buildContent(BuildContext context, String expression) {
+    // Scrolls rather than overflowing on short windows: the pending
+    // expression line (e.g. "12 +") makes the panel taller mid-calculation,
+    // which pushed the 確定 button past a 600px-tall window.
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1371,7 +1471,7 @@ class _MoneyCalculatorSheetState extends State<_MoneyCalculatorSheet> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               decoration: BoxDecoration(
                 color: context.colors.subtle,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -1392,7 +1492,7 @@ class _MoneyCalculatorSheetState extends State<_MoneyCalculatorSheet> {
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppGap.lg),
             _CalculatorGrid(
               onDigit: _pressDigit,
               onOperator: _pressOperator,
@@ -1401,7 +1501,7 @@ class _MoneyCalculatorSheetState extends State<_MoneyCalculatorSheet> {
               onBackspace: _pressBackspace,
               onSign: _pressSign,
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppGap.lg),
             FButton(
               mainAxisSize: MainAxisSize.min,
               onPress: _confirm,
@@ -1454,7 +1554,7 @@ class _CalculatorGrid extends StatelessWidget {
                       background ?? context.colors.subtle,
                     )
                   : background ?? context.colors.subtle,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: child,
           ),
@@ -1471,8 +1571,8 @@ class _CalculatorGrid extends StatelessWidget {
         ),
       ),
     );
-    Widget spacer() => const SizedBox(width: 10);
-    Widget rowGap() => const SizedBox(height: 10);
+    Widget spacer() => const SizedBox(width: AppGap.md);
+    Widget rowGap() => const SizedBox(height: AppGap.md);
 
     final accent = context.colors.accent;
     final onAccent = context.colors.onPrimary;
@@ -1600,7 +1700,7 @@ Future<DateTime?> showKgzDatePicker({
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppGap.sm),
             FCalendar.grid(
               selectionControl: FDateSelectionControl.managedSingle(
                 initial: day(initialDate),

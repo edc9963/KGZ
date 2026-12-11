@@ -2193,6 +2193,66 @@ void main() {
       },
     );
 
+    test('zero-amount bill is not reported as paid', () async {
+      final store = await _store(
+        AppData(accounts: [bank, liability], cards: const [card]),
+      );
+      final bill = CardBill(
+        id: 'bill-zero',
+        userId: 'user',
+        cardId: card.id,
+        month: '2026-08',
+        chargeIds: const [],
+        manualAdjustmentMinor: 0,
+        paidMinor: 0,
+        dueDate: DateTime(2026, 9, 15),
+        autoDebitDate: DateTime(2026, 9, 30),
+        note: '',
+      );
+      expect(
+        store.billStatus(bill, now: DateTime(2026, 9, 1)),
+        CardBillStatus.noPayment,
+      );
+    });
+
+    test('a paid-off old bill is never overdue, an unpaid one is', () async {
+      CardBill bill(String id, {required int paid}) => CardBill(
+        id: id,
+        userId: 'user',
+        cardId: card.id,
+        month: '2026-06',
+        chargeIds: const [],
+        manualAdjustmentMinor: 50000,
+        paidMinor: paid,
+        paidAt: paid > 0 ? DateTime(2026, 7, 10) : null,
+        dueDate: DateTime(2026, 7, 15),
+        autoDebitDate: DateTime(2026, 7, 15),
+        note: '',
+      );
+      final paidOff = bill('paid-off', paid: 50000);
+      final unpaid = bill('unpaid', paid: 0);
+      final store = await _store(
+        AppData(
+          accounts: [bank, liability],
+          cards: const [card],
+          bills: [paidOff, unpaid],
+        ),
+      );
+      final now = DateTime(2026, 9, 1);
+      expect(store.billStatus(paidOff, now: now), CardBillStatus.paid);
+      expect(store.billOverdueDays(paidOff, now: now), isNull);
+      expect(store.billStatus(unpaid, now: now), CardBillStatus.overdue);
+      expect(store.billOverdueDays(unpaid, now: now), 48);
+      // The card's overdue label and the 已逾期 filter pick the same bills.
+      final overdueByFilter = store.data.bills
+          .where((b) => store.billStatus(b, now: now) == CardBillStatus.overdue)
+          .map((b) => b.id);
+      final overdueByLabel = store.data.bills
+          .where((b) => store.billOverdueDays(b, now: now) != null)
+          .map((b) => b.id);
+      expect(overdueByLabel, overdueByFilter);
+    });
+
     test('rejects duplicate month, missing reason, and overpayment', () async {
       final existing = CardBill(
         id: 'existing-v9',

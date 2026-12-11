@@ -50,6 +50,25 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
     super.dispose();
   }
 
+  /// Once the editor a link opened (?create=… / ?edit=…) is closed — saved
+  /// or cancelled — drop that parameter so a refresh or a shared link
+  /// doesn't pop the editor open again.
+  void _clearEditorQuery() {
+    if (!mounted || widget.returnOnEditorClose) return;
+    final router = GoRouter.maybeOf(context);
+    if (router == null) return;
+    final uri = router.routeInformationProvider.value.uri;
+    if (uri.path != '/expenses') return;
+    final query = Map<String, String>.from(uri.queryParameters)
+      ..remove('create')
+      ..remove('edit');
+    if (query.length == uri.queryParameters.length) return;
+    router.go(
+      Uri(path: uri.path, queryParameters: query.isEmpty ? null : query)
+          .toString(),
+    );
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -70,6 +89,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                     .firstOrNull;
           await _showIncomeDialog(context, existing);
           if (widget.returnOnEditorClose && mounted) Navigator.pop(context);
+          _clearEditorQuery();
           return;
         }
         final existing = widget.editExpenseId == null
@@ -79,6 +99,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                   .firstOrNull;
         await _showExpenseDialog(context, existing);
         if (widget.returnOnEditorClose && mounted) Navigator.pop(context);
+        _clearEditorQuery();
       });
     }
   }
@@ -97,22 +118,22 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
     final categories = {'全部', ...directionRecords.map((item) => item.category)};
     if (!categories.contains(_category)) _category = '全部';
     final query = _search.text.trim().toLowerCase();
-    final now = DateTime.now();
-    final monthStart = DateTime(now.year, now.month);
-    final previousStart = DateTime(now.year, now.month - 1);
-    final threeMonthStart = DateTime(now.year, now.month - 2);
+    // One period for the list, the summary cards and the category chart,
+    // so 上月 never shows last month's records under this month's totals.
+    final (periodFrom, periodUntil) = _periodRange(_dateFilter);
+    final periodLabel = _dateFilterLabel(_dateFilter);
+    final periodIncome = store.incomeTotalDefaultMinor(
+      from: periodFrom,
+      until: periodUntil,
+    );
+    final periodExpense = store.expenseTotalDefaultMinor(
+      from: periodFrom,
+      until: periodUntil,
+    );
+    final periodBalance = periodIncome - periodExpense;
     final filtered = directionRecords
         .where((item) => _category == '全部' || item.category == _category)
-        .where(
-          (item) => switch (_dateFilter) {
-            _DateFilter.month => !item.date.isBefore(monthStart),
-            _DateFilter.previousMonth =>
-              !item.date.isBefore(previousStart) &&
-                  item.date.isBefore(monthStart),
-            _DateFilter.threeMonths => !item.date.isBefore(threeMonthStart),
-            _DateFilter.all => true,
-          },
-        )
+        .where((item) => _inPeriod(item.date, periodFrom, periodUntil))
         .where(
           (item) => _accountFilter == null || item.accountId == _accountFilter,
         )
@@ -149,36 +170,36 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
             }),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppGap.md),
         HeroMetricCard(
-          label: '本月結餘',
+          label: '$periodLabel結餘',
           value: moneyText(
-            store.currentMonthBalanceDefaultMinor,
+            periodBalance,
             currency: store.data.settings.defaultCurrency,
             mask: mask,
           ),
           compactValue: compactMoneyText(
-            store.currentMonthBalanceDefaultMinor,
+            periodBalance,
             currency: store.data.settings.defaultCurrency,
             mask: mask,
           ),
           icon: Icons.south_west_rounded,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppGap.md),
         SecondaryMetrics(
           child: ResponsiveGrid(
             minWidth: 180,
             spacing: 12,
             children: [
               SummaryCard(
-                label: '本月支出',
+                label: '$periodLabel支出',
                 value: moneyText(
-                  store.currentMonthExpenseDefaultMinor,
+                  periodExpense,
                   currency: store.data.settings.defaultCurrency,
                   mask: mask,
                 ),
                 compactValue: compactMoneyText(
-                  store.currentMonthExpenseDefaultMinor,
+                  periodExpense,
                   currency: store.data.settings.defaultCurrency,
                   mask: mask,
                 ),
@@ -186,14 +207,14 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 tone: context.colors.expense,
               ),
               SummaryCard(
-                label: '本月收入',
+                label: '$periodLabel收入',
                 value: moneyText(
-                  store.currentMonthIncomeDefaultMinor,
+                  periodIncome,
                   currency: store.data.settings.defaultCurrency,
                   mask: mask,
                 ),
                 compactValue: compactMoneyText(
-                  store.currentMonthIncomeDefaultMinor,
+                  periodIncome,
                   currency: store.data.settings.defaultCurrency,
                   mask: mask,
                 ),
@@ -203,7 +224,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: AppGap.lg),
         KgzTabBar<_RecordTab>(
           tabs: const [
             (_RecordTab.all, '全部', null),
@@ -217,7 +238,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
             _category = '全部';
           }),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppGap.md),
         if (_tab == _RecordTab.recurring)
           _recurringExpenseList(store)
         else ...[
@@ -253,7 +274,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppGap.sm),
               FButton(
                 variant: FButtonVariant.outline,
                 size: FButtonSizeVariant.lg,
@@ -267,7 +288,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppGap.sm),
           Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -277,7 +298,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 '${_dateFilterLabel(_dateFilter)} · ${filtered.length} 筆',
                 style: TextStyle(
                   color: context.colors.textMuted,
-                  fontSize: 12.5,
+                  fontSize: AppFontSize.small,
                 ),
               ),
               if (_category != '全部')
@@ -302,8 +323,22 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 ),
             ],
           ),
-          const SizedBox(height: 10),
-          if (filtered.isEmpty)
+          const SizedBox(height: AppGap.md),
+          if (filtered.isEmpty && query.isNotEmpty)
+            EmptyState(
+              icon: Icons.search_off_rounded,
+              title: '找不到符合搜尋的交易',
+              message:
+                  '「${_search.text.trim()}」在${_dateFilterLabel(_dateFilter)}'
+                  '${_activeFilterCount > 0 ? '與目前篩選條件下' : ''}沒有符合的交易。',
+              action: FButton(
+                variant: FButtonVariant.outline,
+                mainAxisSize: MainAxisSize.min,
+                onPress: () => setState(_search.clear),
+                child: const Text('清除搜尋'),
+              ),
+            )
+          else if (filtered.isEmpty)
             EmptyState(
               icon: Icons.receipt_long_outlined,
               title: '沒有符合條件的收支',
@@ -321,14 +356,18 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 final chart = _expenseCategoryChart(store);
                 if (constraints.maxWidth < 900) {
                   return Column(
-                    children: [list, const SizedBox(height: 16), chart],
+                    children: [
+                      list,
+                      const SizedBox(height: AppGap.lg),
+                      chart,
+                    ],
                   );
                 }
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(flex: 7, child: list),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: AppGap.lg),
                     Expanded(flex: 4, child: chart),
                   ],
                 );
@@ -344,6 +383,26 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       (_category == '全部' ? 0 : 1) +
       (_accountFilter == null ? 0 : 1) +
       (_paymentFilter == null ? 0 : 1);
+
+  /// [from, until) of a period filter; null ends are open (全部日期).
+  static (DateTime?, DateTime?) _periodRange(_DateFilter filter) {
+    final now = DateTime.now();
+    final monthStart = DateTime(now.year, now.month);
+    final nextMonth = DateTime(now.year, now.month + 1);
+    return switch (filter) {
+      _DateFilter.month => (monthStart, nextMonth),
+      _DateFilter.previousMonth => (
+        DateTime(now.year, now.month - 1),
+        monthStart,
+      ),
+      _DateFilter.threeMonths => (DateTime(now.year, now.month - 2), nextMonth),
+      _DateFilter.all => (null, null),
+    };
+  }
+
+  static bool _inPeriod(DateTime date, DateTime? from, DateTime? until) =>
+      (from == null || !date.isBefore(from)) &&
+      (until == null || date.isBefore(until));
 
   static String _dateFilterLabel(_DateFilter filter) => switch (filter) {
     _DateFilter.month => '本月',
@@ -375,7 +434,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppGap.sm),
               Wrap(spacing: 8, runSpacing: 8, children: chips),
             ],
           ),
@@ -399,7 +458,9 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
         return DecoratedBox(
           decoration: BoxDecoration(
             color: context.colors.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppRadius.xl),
+            ),
           ),
           child: SafeArea(
             child: ConstrainedBox(
@@ -416,7 +477,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                       style: Theme.of(sheetContext).textTheme.titleLarge
                           ?.copyWith(fontWeight: FontWeight.w900),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppGap.lg),
                     section('期間', [
                       for (final filter in _DateFilter.values)
                         choice(
@@ -486,7 +547,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                             child: const Text('清除篩選'),
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: AppGap.md),
                         Expanded(
                           child: FButton(
                             mainAxisSize: MainAxisSize.min,
@@ -523,31 +584,39 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 builder: (context) {
                   return Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
-                    color: context.colors.background,
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      index == 0 ? 14 : 18,
+                      16,
+                      6,
+                    ),
                     child: Text(
                       _dateGroupLabel(record.date),
                       style: TextStyle(
                         color: context.colors.textMuted,
+                        fontSize: AppFontSize.small,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                   );
                 },
               ),
-            FItem(
+            KgzListRow(
               prefix: CategoryAvatar(category: record.category),
-              title: Text(
-                record.item,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Wrap(
-                spacing: 7,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
+              title: Text(record.item),
+              subtitle: Row(
                 children: [
                   CategoryBadge(category: record.category),
-                  Text(record.detail),
+                  if (_detailWithoutTitle(record).isNotEmpty) ...[
+                    const SizedBox(width: AppGap.sm),
+                    Flexible(
+                      child: Text(
+                        _detailWithoutTitle(record),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ],
               ),
               suffix: Row(
@@ -585,11 +654,26 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 ],
               ),
             ),
-            FDivider(),
+            if (index < records.length - 1 &&
+                DateUtils.isSameDay(records[index + 1].date, record.date))
+              const KgzListDivider(),
           ],
+          const SizedBox(height: AppGap.sm),
         ],
       ),
     );
+  }
+
+  /// The row's detail line minus a trailing copy of its title: imported
+  /// card transactions use the merchant as both, which rendered as
+  /// "信用卡・Seven Eleven" under "Seven Eleven".
+  String _detailWithoutTitle(TransactionDisplayRecord record) {
+    final parts = record.detail
+        .split('・')
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty && part != record.item.trim())
+        .toList();
+    return parts.join('・');
   }
 
   Future<void> _handleRecordAction(
@@ -625,10 +709,10 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   }
 
   Widget _expenseCategoryChart(AppStore store) {
-    final now = DateTime.now();
+    final (from, until) = _periodRange(_dateFilter);
     final grouped = <String, int>{};
     for (final expense in store.data.expenses.where(
-      (item) => item.date.year == now.year && item.date.month == now.month,
+      (item) => _inPeriod(item.date, from, until),
     )) {
       grouped.update(
         expense.category,
@@ -637,7 +721,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       );
     }
     for (final order in store.data.orders.where(
-      (item) => item.date.year == now.year && item.date.month == now.month,
+      (item) => _inPeriod(item.date, from, until),
     )) {
       if (order.selfExpenseMinor > 0) {
         grouped.update(
@@ -659,7 +743,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
               children: [
                 Expanded(
                   child: Text(
-                    '本月支出分類',
+                    '${_dateFilterLabel(_dateFilter)}支出分類',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -673,20 +757,20 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppGap.lg),
             if (total == 0)
-              const SizedBox(
+              SizedBox(
                 height: 240,
                 child: EmptyState(
                   icon: Icons.donut_large_outlined,
-                  title: '尚無本月支出',
+                  title: '尚無${_dateFilterLabel(_dateFilter)}支出',
                   message: '新增支出後會顯示分類比例。',
                 ),
               )
             else ...[
               Semantics(
                 label:
-                    '本月支出分類：${slices.map((e) => '${e.label} ${e.amountMinor}').join('，')}',
+                    '${_dateFilterLabel(_dateFilter)}支出分類：${slices.map((e) => '${e.label} ${e.amountMinor}').join('，')}',
                 child: SizedBox(
                   height: 210,
                   child: PieChart(
@@ -713,7 +797,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                                   context.colors,
                                 ),
                               ),
-                              fontSize: 11,
+                              fontSize: AppFontSize.micro,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -722,7 +806,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppGap.md),
               for (final slice in slices)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
@@ -740,7 +824,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                           shape: BoxShape.circle,
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppGap.sm),
                       Expanded(child: Text(slice.label)),
                       Text('${(slice.amountMinor / total * 100).round()}%'),
                     ],
@@ -775,7 +859,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       child: Column(
         children: [
           for (var index = 0; index < items.length; index++) ...[
-            FItem(
+            KgzListRow(
               prefix: FAvatar.raw(
                 child: Icon(
                   items[index].isTelecom
@@ -783,10 +867,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                       : Icons.event_repeat_outlined,
                 ),
               ),
-              title: Text(
-                items[index].item,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
+              title: Text(items[index].item),
               subtitle: Text(
                 '每月 ${items[index].dayOfMonth} 日・${items[index].paymentMethod.label}・'
                 '${items[index].isActive ? '啟用中' : '已停用'}',
@@ -827,7 +908,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 ],
               ),
             ),
-            if (index < items.length - 1) FDivider(),
+            if (index < items.length - 1) const KgzListDivider(),
           ],
         ],
       ),
@@ -892,7 +973,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                           ? '請輸入項目'
                           : null,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     MoneyField(
                       controller: amount,
                       label: Text('每月金額'),
@@ -900,7 +981,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                       validator: (value) =>
                           parseMoney(value ?? '') <= 0 ? '金額需大於 0' : null,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     KgzSelect<String>(
                       value: category,
                       label: Text('分類'),
@@ -913,7 +994,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                           .toList(),
                       onChanged: (value) => setState(() => category = value!),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     KgzSelect<PaymentMethod>(
                       value: method,
                       label: Text('付款方式'),
@@ -921,9 +1002,20 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                           PaymentMethod.selectableWith(existing?.paymentMethod)
                               .map((value) => KgzSelectItem(value, value.label))
                               .toList(),
-                      onChanged: (value) => setState(() => method = value!),
+                      onChanged: (value) => setState(() {
+                        method = value!;
+                        accountId =
+                            store.defaultAccountFor(
+                              method,
+                              current: accountId,
+                            ) ??
+                            accountId;
+                        cardId =
+                            store.defaultCardFor(method, current: cardId) ??
+                            cardId;
+                      }),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     Row(
                       children: [
                         Expanded(
@@ -938,7 +1030,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                             onChanged: (value) => setState(() => day = value!),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppGap.md),
                         Expanded(
                           child: FTextFormField(
                             control: FTextFieldControl.managed(
@@ -960,10 +1052,11 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     if (method == PaymentMethod.creditCard ||
                         method == PaymentMethod.debitCard)
                       KgzSelect<String>(
+                        key: ValueKey('payment-source-$method'),
                         value:
                             store.data.cards.any(
                               (c) =>
@@ -1000,6 +1093,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                       )
                     else if (method == PaymentMethod.telecomBill)
                       KgzSelect<String>(
+                        key: ValueKey('payment-source-$method'),
                         value:
                             store.bankTransferAccounts.any(
                               (a) => a.id == telecomDebitAccountId,
@@ -1020,6 +1114,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                       )
                     else
                       KgzSelect<String>(
+                        key: ValueKey('payment-source-$method'),
                         value:
                             store.activeAssetAccounts.any(
                               (a) => a.id == accountId,
@@ -1036,7 +1131,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                         validator: (value) => value == null ? '請先新增帳戶' : null,
                         onChanged: (value) => setState(() => accountId = value),
                       ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppGap.sm),
                     FAccordion(
                       children: [
                         FAccordionItem(
@@ -1101,6 +1196,15 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                           rule.isTelecom,
                     )) {
                   showNotice(context, '只能啟用一組電信帳單固定支出', error: true);
+                  return;
+                }
+                final sourceError = store.paymentSourceError(
+                  method,
+                  accountId: accountId,
+                  cardId: cardId,
+                );
+                if (sourceError != null) {
+                  showNotice(context, sourceError, error: true);
                   return;
                 }
                 await store.upsertRecurringExpense(
@@ -1188,7 +1292,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                                 : null,
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppGap.md),
                         Expanded(
                           child: MoneyField(
                             controller: amount,
@@ -1199,7 +1303,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     KgzValueField(
                       label: '收入日期',
                       value: dateText(date),
@@ -1215,7 +1319,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                         if (picked != null) setDialogState(() => date = picked);
                       },
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     KgzSelect<String>(
                       value: category,
                       label: Text('收入分類'),
@@ -1229,7 +1333,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                       onChanged: (value) =>
                           setDialogState(() => category = value!),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     KgzSelect<String>(
                       value:
                           store.activeAssetAccounts.any(
@@ -1250,7 +1354,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                       onChanged: (value) =>
                           setDialogState(() => accountId = value),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     FTextField(
                       control: FTextFieldControl.managed(controller: note),
                       label: Text('備註'),
@@ -1340,7 +1444,9 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       controller: amount,
       label: Text('金額'),
       prefixText: r'NT$ ',
-      validator: (value) => parseMoney(value ?? '') <= 0 ? '金額需大於 0' : null,
+      allowNegative: false,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      validator: validateMoneyInput,
     );
     Widget categoryField(StateSetter setDialogState) => KgzSelect<String>(
       value: category,
@@ -1360,7 +1466,14 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       items: PaymentMethod.selectableWith(
         existing?.paymentMethod,
       ).map((value) => KgzSelectItem(value, value.label)).toList(),
-      onChanged: (value) => setDialogState(() => method = value!),
+      onChanged: (value) => setDialogState(() {
+        method = value!;
+        // Never leave a source that belongs to the previous method selected
+        // (信用卡 → 現金 used to keep the card): pick the matching default.
+        accountId =
+            store.defaultAccountFor(method, current: accountId) ?? accountId;
+        cardId = store.defaultCardFor(method, current: cardId) ?? cardId;
+      }),
     );
     await showFDialog<void>(
       useRootNavigator: true,
@@ -1382,19 +1495,19 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                           ? Column(
                               children: [
                                 itemField(),
-                                const SizedBox(height: 12),
+                                const SizedBox(height: AppGap.md),
                                 amountField(),
                               ],
                             )
                           : Row(
                               children: [
                                 Expanded(flex: 2, child: itemField()),
-                                const SizedBox(width: 12),
+                                const SizedBox(width: AppGap.md),
                                 Expanded(child: amountField()),
                               ],
                             ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     KgzValueField(
                       label: '消費日期',
                       value: dateText(date),
@@ -1410,29 +1523,30 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                         if (picked != null) setState(() => date = picked);
                       },
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     LayoutBuilder(
                       builder: (context, constraints) =>
                           constraints.maxWidth < 360
                           ? Column(
                               children: [
                                 categoryField(setState),
-                                const SizedBox(height: 12),
+                                const SizedBox(height: AppGap.md),
                                 paymentField(setState),
                               ],
                             )
                           : Row(
                               children: [
                                 Expanded(child: categoryField(setState)),
-                                const SizedBox(width: 12),
+                                const SizedBox(width: AppGap.md),
                                 Expanded(child: paymentField(setState)),
                               ],
                             ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     if (method == PaymentMethod.creditCard ||
                         method == PaymentMethod.debitCard)
                       KgzSelect<String>(
+                        key: ValueKey('payment-source-$method'),
                         value:
                             store.data.cards.any(
                               (item) =>
@@ -1478,6 +1592,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                       )
                     else
                       KgzSelect<String>(
+                        key: ValueKey('payment-source-$method'),
                         value:
                             store.activeAssetAccounts.any(
                               (item) => item.id == accountId,
@@ -1494,12 +1609,12 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                         validator: (value) => value == null ? '請先新增帳戶' : null,
                         onChanged: (value) => setState(() => accountId = value),
                       ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     FTextField(
                       control: FTextFieldControl.managed(controller: merchant),
                       label: Text('店家'),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppGap.md),
                     FTextField(
                       control: FTextFieldControl.managed(controller: note),
                       label: Text('備註'),
@@ -1526,44 +1641,61 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
               onPress: () => Navigator.pop(dialogContext),
               child: const Text('取消'),
             ),
-            FButton(
-              mainAxisSize: MainAxisSize.min,
-              onPress: () async {
-                if (!formKey.currentState!.validate()) return;
-                if (method == PaymentMethod.telecomBill &&
-                    store.activeTelecomExpense == null) {
-                  return;
-                }
-                await store.upsertExpense(
-                  Expense(
-                    id: existing?.id ?? store.newId(),
-                    userId: store.userId,
-                    date: date,
-                    amountMinor: parseMoney(amount.text),
-                    paymentMethod: method,
-                    item: item.text.trim(),
-                    category: category,
-                    accountId: method == PaymentMethod.debitCard
-                        ? store.cardById(cardId)?.debitAccountId
-                        : method == PaymentMethod.creditCard ||
-                              method == PaymentMethod.telecomBill
-                        ? null
-                        : accountId,
-                    cardId:
-                        method == PaymentMethod.creditCard ||
-                            method == PaymentMethod.debitCard
-                        ? cardId
-                        : null,
-                    billId: existing?.billId,
-                    merchant: merchant.text.trim(),
-                    note: note.text.trim(),
-                    isNecessary: necessary,
-                    origin: existing?.origin ?? DataOrigin.user,
-                  ),
-                );
-                if (dialogContext.mounted) Navigator.pop(dialogContext);
-              },
-              child: const Text('儲存'),
+            // Disabled until 項目 and a valid 金額 are filled in.
+            ListenableBuilder(
+              listenable: Listenable.merge([item, amount]),
+              builder: (context, _) => FButton(
+                mainAxisSize: MainAxisSize.min,
+                onPress:
+                    validateMoneyInput(amount.text) != null ||
+                        item.text.trim().isEmpty
+                    ? null
+                    : () async {
+                        if (!formKey.currentState!.validate()) return;
+                        if (method == PaymentMethod.telecomBill &&
+                            store.activeTelecomExpense == null) {
+                          return;
+                        }
+                        final sourceError = store.paymentSourceError(
+                          method,
+                          accountId: accountId,
+                          cardId: cardId,
+                        );
+                        if (sourceError != null) {
+                          showNotice(context, sourceError, error: true);
+                          return;
+                        }
+                        await store.upsertExpense(
+                          Expense(
+                            id: existing?.id ?? store.newId(),
+                            userId: store.userId,
+                            date: date,
+                            amountMinor: parseMoney(amount.text),
+                            paymentMethod: method,
+                            item: item.text.trim(),
+                            category: category,
+                            accountId: method == PaymentMethod.debitCard
+                                ? store.cardById(cardId)?.debitAccountId
+                                : method == PaymentMethod.creditCard ||
+                                      method == PaymentMethod.telecomBill
+                                ? null
+                                : accountId,
+                            cardId:
+                                method == PaymentMethod.creditCard ||
+                                    method == PaymentMethod.debitCard
+                                ? cardId
+                                : null,
+                            billId: existing?.billId,
+                            merchant: merchant.text.trim(),
+                            note: note.text.trim(),
+                            isNecessary: necessary,
+                            origin: existing?.origin ?? DataOrigin.user,
+                          ),
+                        );
+                        if (dialogContext.mounted) Navigator.pop(dialogContext);
+                      },
+                child: const Text('儲存'),
+              ),
             ),
           ],
         ),
@@ -1580,7 +1712,7 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InputChip(
-    label: Text(label, style: const TextStyle(fontSize: 12.5)),
+    label: Text(label, style: const TextStyle(fontSize: AppFontSize.small)),
     visualDensity: VisualDensity.compact,
     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     deleteButtonTooltipMessage: '移除篩選',

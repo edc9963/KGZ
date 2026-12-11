@@ -123,6 +123,11 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   /// separate from the ground by their surface color alone.
   final Color cardShadow;
 
+  /// Color for asset totals on summary tiles (淨資產, 存款合計…): honey in
+  /// light, plain text in dark, where the comet cyan is kept for actions so
+  /// figures don't compete with the 快速記帳 button. Charts keep [asset].
+  Color get assetFigure => background.computeLuminance() < .2 ? text : asset;
+
   static const light = AppSemanticColors(
     background: Color(0xFFFBF6F0),
     surface: Colors.white,
@@ -179,8 +184,10 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     accentPaleText: Color(0xFF7FE3FF),
     primary: Color(0xFF00CFFF),
     onPrimary: Color(0xFF0D0E15),
-    selection: Color(0xFFFF8A1F),
-    onSelection: Color(0xFF0D0E15),
+    // A quiet slate fill instead of the earlier bright orange, which was a
+    // fifth neon competing with cyan, green, rose and violet on every page.
+    selection: Color(0xFF2E3850),
+    onSelection: Color(0xFFF2F4F8),
     chartA: Color(0xFFFF6685),
     chartB: Color(0xFFA98BFF),
     chartC: Color(0xFF00CFFF),
@@ -344,6 +351,39 @@ abstract final class AppSpacing {
   static const tabletPage = 24.0;
   static const desktopPage = 32.0;
   static const controlMinHeight = 48.0;
+}
+
+/// Gaps between stacked or adjacent elements, on a 4/8-based scale. Use
+/// these instead of ad-hoc values (the app had drifted to 6, 10, 14, 18…).
+abstract final class AppGap {
+  static const xxs = 2.0;
+  static const xs = 4.0;
+  static const sm = 8.0;
+  static const md = 12.0;
+  static const lg = 16.0;
+  static const xl = 20.0;
+  static const xxl = 24.0;
+  static const xxxl = 32.0;
+}
+
+/// Corner radii: tiny tracks and bars, controls, buttons and fields
+/// (matching forui's `md`), cards, sheets, and pills.
+abstract final class AppRadius {
+  static const xs = 4.0;
+  static const sm = 10.0;
+  static const md = 14.0;
+  static const lg = 20.0;
+  static const xl = 24.0;
+  static const pill = 999.0;
+}
+
+/// Small text sizes used outside the theme's [TextTheme]: badges, captions
+/// and secondary lines. Larger text should come from the text theme.
+abstract final class AppFontSize {
+  static const micro = 11.0;
+  static const caption = 12.0;
+  static const small = 13.0;
+  static const body = 15.0;
 }
 
 class CategoryVisual {
