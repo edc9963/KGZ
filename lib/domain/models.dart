@@ -2205,3 +2205,20 @@ class ReminderItem {
   // action without guessing which bill a reminder refers to.
   final String? billId;
 }
+
+/// Whether an automatic quote last updated at [updatedAt] is older than the
+/// latest Taiwan trading session it should already include, as of [now]:
+/// today's session once the market has closed (data usually lands by
+/// 15:00), otherwise the previous weekday's. Public holidays aren't known
+/// here, so the caller words the hint as "may be delayed".
+bool isQuoteStale(DateTime updatedAt, DateTime now) {
+  var expected = DateTime(now.year, now.month, now.day);
+  final todayTraded = now.weekday <= DateTime.friday && now.hour >= 15;
+  if (!todayTraded) {
+    do {
+      expected = expected.subtract(const Duration(days: 1));
+    } while (expected.weekday > DateTime.friday);
+  }
+  final updated = DateTime(updatedAt.year, updatedAt.month, updatedAt.day);
+  return updated.isBefore(expected);
+}

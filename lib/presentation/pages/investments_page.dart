@@ -1417,7 +1417,8 @@ class _ProductsList extends ConsumerWidget {
           subtitle: Text(
             '${item.type}・${item.currency}・'
             '${item.usesAutomaticQuote ? '證交所自動報價' : '手動價格'}・'
-            '更新 ${dateText(item.priceUpdatedAt)}',
+            '更新 ${dateText(item.priceUpdatedAt)}'
+            '${item.usesAutomaticQuote && isQuoteStale(item.priceUpdatedAt.toLocal(), DateTime.now()) ? '・報價可能延遲（休市日除外）' : ''}',
           ),
           suffix: Row(
             mainAxisSize: MainAxisSize.min,
